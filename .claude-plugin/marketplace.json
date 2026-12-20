@@ -1,0 +1,12 @@
+{
+  "name": "agentic-usage",
+  "description": "Usage meters for agentic coding tools.",
+  "owner": { "name": "arbitrarybytes" },
+  "plugins": [
+    {
+      "name": "usage-meter",
+      "source": "./claude-code/usage-meter",
+      "description": "Always-visible context, 5-hour and weekly usage dials above the Claude Code prompt, with burn-rate alerts."
+    }
+  ]
+}
