@@ -8,7 +8,8 @@ tool's own UI and warns you before a run burns through your limits.
 |---|---|---|
 | Claude Code (VS Code extension, CLI) | [`usage-meter`](claude-code/usage-meter/) | Available |
 | Devin | – | Planned |
-| Google Antigravity | – | Planned |
+| Google Antigravity CLI (`agy`) | [status line](antigravity/statusline/) | Available |
+| Google Antigravity IDE | – | Planned |
 | Other VS Code agents | – | Planned |
 
 ## Claude Code: usage-meter
@@ -91,6 +92,57 @@ two bands.
 claude plugin update usage-meter
 claude plugin uninstall usage-meter
 ```
+
+## Antigravity CLI: status line
+
+The same three dials in the Antigravity CLI's status line, as two rows of text
+bars:
+
+```text
+Context ██░░░░░░░░  14%   5-hour  ██████┃██░  82%   Weekly  ██┃░░░░░░░  20%
+Gemini 4 Argon (Medium)   out in 42m                resets in 5d
+```
+
+- **Context**: how full the context window is. agy measures it against its
+  auto-compact point, so it fills sooner than the window size suggests.
+- **5-hour** and **Weekly**: the quota for the model you're on. Gemini models
+  draw on agy's Gemini buckets, other models on its third-party buckets.
+- The tick, the `out in …` caption and the colours work as in the Claude Code
+  meter. In a terminal narrower than about 75 columns, each dial gets its own row.
+
+There are no toasts: agy gives a status line no way to raise one, so the
+warnings are in the captions and colours.
+
+### Set it up
+
+You need [Node.js](https://nodejs.org/) 18 or later on your `PATH`, and a
+recent Antigravity CLI.
+
+1. Clone this repository.
+2. Add a `statusLine` to `~/.gemini/antigravity-cli/settings.json`
+   (`%USERPROFILE%\.gemini\antigravity-cli\settings.json` on Windows), with
+   the path to your clone:
+
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs"
+     }
+   }
+   ```
+
+   On Windows, write the path with forward slashes and no quotes, such as
+   `node C:/path/to/agentic-usage/antigravity/statusline/statusline.mjs`:
+   agy runs it with `cmd /c`.
+3. Start `agy`. The bars appear once agy reports its first figures.
+
+To keep agy's own status bar as well, add `"stack_with_default": true` to the
+`statusLine` object, and the meter shows below it. `/statusline off` and
+`/statusline on` pause and resume it.
+
+To update, `git pull` in your clone. To remove it, run `/statusline reset` or
+delete the `statusLine` block.
 
 ## Contributing
 
