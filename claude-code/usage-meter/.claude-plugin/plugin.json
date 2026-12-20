@@ -1,0 +1,9 @@
+{
+  "name": "usage-meter",
+  "version": "0.1.0",
+  "description": "Always-visible context, 5-hour and weekly usage dials above the Claude Code prompt, with burn-rate alerts.",
+  "author": {
+    "name": "arbitrarybytes"
+  },
+  "types": "./types/index.d.ts"
+}
