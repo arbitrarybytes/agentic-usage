@@ -8,7 +8,8 @@ meter.
 ```
 .claude-plugin/marketplace.json   Claude Code marketplace: lists every Claude Code plugin here
 claude-code/<plugin>/             a Claude Code plugin (hooks module, manifest, type contract)
-devin/, antigravity/, vscode/     future meters, one folder per tool
+antigravity/statusline/           the Antigravity CLI (agy) status line: a Node script, no dependencies
+devin/, vscode/                   future meters, one folder per tool
 docs/images/                      screenshots and renders the README shows
 ```
 
