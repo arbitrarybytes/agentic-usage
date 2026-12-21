@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "usage-meter": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/server.mjs"]
+    }
+  }
+}

@@ -9,8 +9,13 @@ meter.
 .claude-plugin/marketplace.json   Claude Code marketplace: lists every Claude Code plugin here
 claude-code/<plugin>/             a Claude Code plugin (hooks module, manifest, type contract)
 antigravity/statusline/           the Antigravity CLI (agy) status line: a Node script, no dependencies
+antigravity/panel/                the Antigravity App aux_pane MCP App prototype: Node stdio server + UI, no dependencies
+copilot/statusline/               the GitHub Copilot CLI status line: a Node script, no dependencies
+shared/                           code the terminal meters share: bands, durations, deltas, drawing, state file I/O
 devin/, vscode/                   future meters, one folder per tool
-docs/images/                      screenshots and renders the README shows
+docs/                             the landing page (index.html, app.js, styles.css), deployed to GitHub Pages
+docs/images/                      screenshots and renders the README and landing page show
+.github/workflows/pages.yml       deploys docs/ to GitHub Pages on a push to main that touches it
 ```
 
 - A new Claude Code plugin needs an entry in `.claude-plugin/marketplace.json`
@@ -18,7 +23,11 @@ docs/images/                      screenshots and renders the README shows
   plugin's `.claude-plugin/plugin.json`.
 - A meter for another tool lives in that tool's folder with its own README
   section. Don't share code between tools unless at least two of them use it;
-  then it goes in a `shared/` folder.
+  then it goes in a `shared/` folder. The agy and Copilot status lines share
+  `shared/meter.mjs` and `shared/state.mjs`; each tool's `meter.mjs` only turns
+  its payload into dials, and re-exports what its callers need.
+- Run the Node tests with
+  `node --test shared/*.test.mjs antigravity/*/*.test.mjs copilot/*/*.test.mjs`.
 
 ## Shared behaviour across meters
 

@@ -7,9 +7,11 @@ tool's own UI and warns you before a run burns through your limits.
 | Tool | Meter | Status |
 |---|---|---|
 | Claude Code (VS Code extension, CLI) | [`usage-meter`](claude-code/usage-meter/) | Available |
-| Devin | – | Planned |
+| GitHub Copilot CLI | [status line](copilot/statusline/) | Available (experimental) |
+| GitHub Copilot (VS Code) | – | Planned (API limited) |
 | Google Antigravity CLI (`agy`) | [status line](antigravity/statusline/) | Available |
-| Google Antigravity IDE | – | Planned |
+| Google Antigravity IDE | [panel](antigravity/panel/) | Prototype (`aux_pane`) |
+| Devin | – | Planned |
 | Other VS Code agents | – | Planned |
 
 ## Claude Code: usage-meter
@@ -109,6 +111,14 @@ Gemini 4 Argon (Medium)   out in 42m                resets in 5d
   draw on agy's Gemini buckets, other models on its third-party buckets.
 - The tick, the `out in …` caption and the colours work as in the Claude Code
   meter. In a terminal narrower than about 75 columns, each dial gets its own row.
+- **Per-turn deltas**: when a limit jumps by at least 0.5 points, its caption
+  appends the change (for example, `out in 42m (+3%)`) for 5 minutes across
+  redraws. A long caption is shortened before the delta is. State is kept in
+  `~/.gemini/antigravity-cli/usage-state.json` (override with
+  `AGENTIC_USAGE_STATE_FILE`). A figure saved more than an hour ago isn't
+  compared against, so the first redraw after a break doesn't show the whole
+  break's usage as one turn's.
+- `NO_COLOR` or `TERM=dumb` turns off the ANSI colours.
 
 There are no toasts: agy gives a status line no way to raise one, so the
 warnings are in the captions and colours.
@@ -144,8 +154,99 @@ To keep agy's own status bar as well, add `"stack_with_default": true` to the
 To update, `git pull` in your clone. To remove it, run `/statusline reset` or
 delete the `statusLine` block.
 
+## Google Antigravity IDE: panel
+
+A zero-dependency MCP App prototype in [`antigravity/panel/`](antigravity/panel/)
+that renders the Context, 5-hour, and Weekly dials as SVG gauges in the
+Antigravity side pane (`aux_pane`) or global sidebar.
+
+It tries `agy usage --json` first and falls back to the status line's state
+file (`AGENTIC_USAGE_STATE_FILE` or
+`~/.gemini/antigravity-cli/usage-state.json`). From the state file it shows
+only figures the status line saw in the last hour, for limits whose window
+hasn't reset since, from the quota family of the model you're on. With
+nothing that current, it says there's no data rather than show old numbers.
+
+Add it to your MCP config, keeping the repository layout intact so relative
+imports to `../statusline/` resolve:
+
+```json
+{
+  "mcpServers": {
+    "usage-meter": {
+      "command": "node",
+      "args": ["/absolute/path/to/agentic-usage/antigravity/panel/server.mjs"]
+    }
+  }
+}
+```
+
+On Windows, use forward slashes (for example,
+`C:/path/to/agentic-usage/antigravity/panel/server.mjs`). See
+[`antigravity/panel/README.md`](antigravity/panel/README.md) for details,
+limitations, and tests.
+
+## GitHub Copilot CLI: status line
+
+A zero-dependency Node.js 18+ ESM status line in
+[`copilot/statusline/`](copilot/statusline/) for the GitHub Copilot CLI:
+
+```text
+Context ██░░░░░░░░  18%   Premium ██████┃██░  82%   Chat    ██┃░░░░░░░  20%
+Claude Sonnet 4.5         out in 42m (+3%)          resets in 14d
+```
+
+Because Copilot CLI does not always include quota limits directly in its
+status-line payload, the meter uses a 3-tier offline strategy:
+
+1. **Payload quota**: reads `quota` or `quota_snapshots` directly if present.
+2. **Local quota cache**: reads optional `~/.copilot/usage-quota.json`
+   (override with `AGENTIC_USAGE_COPILOT_QUOTA_FILE`).
+3. **Session fallback**: when neither is available, shows session
+   `cost.total_premium_requests` alongside Context and model info.
+
+Per-turn deltas are tracked across redraws, as in the agy status line
+(override state location with `AGENTIC_USAGE_COPILOT_STATE_FILE`). `NO_COLOR`
+or `TERM=dumb` turns off the colours.
+
+### Set it up
+
+You need [Node.js](https://nodejs.org/) 18 or later on your `PATH`.
+
+1. Clone this repository.
+2. Configure `~/.copilot/config.json` with `"experimental": true` and the
+   path to your clone:
+
+   ```json
+   {
+     "experimental": true,
+     "statusLine": {
+       "type": "command",
+       "command": "node /absolute/path/to/agentic-usage/copilot/statusline/statusline.mjs"
+     }
+   }
+   ```
+
+   On Windows, use forward slashes (for example,
+   `node C:/path/to/agentic-usage/copilot/statusline/statusline.mjs`).
+
+> **Note:** GitHub Copilot inside VS Code does not currently expose a public
+> extension API for live context-window or quota-limit data, so a VS Code
+> meter remains planned.
+
+See [`copilot/statusline/README.md`](copilot/statusline/README.md) for
+payload details, cache format, and tests.
+
 ## Contributing
 
-Each tool gets its own top-level folder (`claude-code/`, then `devin/`,
-`antigravity/`, …). [AGENTS.md](AGENTS.md) covers the layout and the rules for
-adding a meter.
+Each tool gets its own top-level folder (`claude-code/`, `antigravity/`,
+`copilot/`, `devin/`), and the documentation and landing page live in
+[`docs/`](docs/). Code the agy and Copilot status lines share lives in
+[`shared/`](shared/). [AGENTS.md](AGENTS.md) covers the layout and the rules
+for adding a meter.
+
+The Node meters have no dependencies. Run their tests with:
+
+```sh
+node --test shared/*.test.mjs antigravity/*/*.test.mjs copilot/*/*.test.mjs
+```

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Usage Meter</title>
+    <!-- STYLE -->
+  </head>
+  <body>
+    <main class="panel">
+      <header class="panel-header">
+        <div class="title-group">
+          <h1 class="title">Usage Meter</h1>
+          <span id="source-badge" class="badge">waiting</span>
+        </div>
+        <button id="refresh-btn" type="button" class="btn">Refresh</button>
+      </header>
+
+      <div id="alert-banner" class="alert-banner" hidden></div>
+      <section id="dials-grid" class="dials-grid" aria-live="polite"></section>
+      <p id="empty-state" class="empty-state" hidden></p>
+
+      <footer class="panel-footer">
+        <span id="updated-at" class="meta">—</span>
+        <span class="meta">auto-refresh 30s</span>
+      </footer>
+    </main>
+    <!-- SCRIPT -->
+  </body>
+</html>

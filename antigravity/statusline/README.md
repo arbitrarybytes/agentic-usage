@@ -9,7 +9,8 @@ The same dials as the Claude Code meter, drawn in the Antigravity CLI's
 | File | What it holds |
 |---|---|
 | `statusline.mjs` | the command agy runs: reads the payload on stdin, prints the status line |
-| `meter.mjs` | the arithmetic and layout: pace, run-out, colour bands, captions, bars |
+| `meter.mjs` | agy's payload into dials: buckets, quota family, pace, run-out. Re-exports the shared bands, deltas and drawing from [`shared/meter.mjs`](../../shared/meter.mjs) |
+| `state.mjs` | where the state file lives; reading and writing it come from [`shared/state.mjs`](../../shared/state.mjs) |
 | `meter.test.mjs` | tests, run with `node --test antigravity/statusline/meter.test.mjs` |
 
 ## How agy runs it
@@ -41,6 +42,40 @@ The payload doesn't give window lengths, so the meter reads them from the
 name: `-5h` is 5 hours, `-weekly` is 7 days. A bucket with any other name is
 drawn without a pace tick. Every field is optional: what's missing isn't drawn.
 
+## Per-turn deltas
+
+Because agy invokes the status line as a stateless command, `state.mjs` persists
+the last observed quota percentages to `~/.gemini/antigravity-cli/usage-state.json`
+(override with `AGENTIC_USAGE_STATE_FILE`, falls back to `os.tmpdir()`). When a
+limit increases by at least `0.5` percentage points, its caption appends the
+delta (for example, `out in 42m (+3%)`) for 5 minutes across redraws. Window
+resets or drops clear the delta automatically.
+
+- A saved bucket the status line hasn't seen for over an hour is not compared
+  against: the usage since then wasn't one turn's. While agy is running, an
+  unchanged bucket's `seenAt` is refreshed at most once a minute, so a long
+  quiet stretch still measures the next turn.
+- When a caption doesn't fit its column, `resets in` shortens to `resets` and
+  then the caption is cut; the delta tag is kept whole.
+- The file also records the model's quota family (`gemini` or `3p`), so the
+  [panel](../panel/)'s fallback shows the same buckets.
+- Writes use a temp file and a rename. If the rename fails, the temp file is
+  deleted. All I/O errors are swallowed so the status line never fails.
+
+## Windows setup
+
+In `%USERPROFILE%\.gemini\antigravity-cli\settings.json`, write the path with
+forward slashes and no extra quotes (agy invokes the command via `cmd /c`):
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs"
+  }
+}
+```
+
 ## Develop
 
 Pipe a payload in to see the output:
@@ -50,11 +85,12 @@ echo '{"context_window":{"used_percentage":14},"quota":{"gemini-5h":{"remaining_
   | node antigravity/statusline/statusline.mjs
 ```
 
-Run the tests before committing:
+Run the tests before committing, including the shared ones:
 
 ```sh
-node --test antigravity/statusline/meter.test.mjs
+node --test shared/*.test.mjs antigravity/*/*.test.mjs copilot/*/*.test.mjs
 ```
 
-The pace and colour arithmetic is the same as in the Claude Code plugin's
-`hooks/meter.ts`. A change to one should go to the other.
+The colour bands and drawing live in `shared/meter.mjs`, used by this and the
+Copilot status line. The pace and colour arithmetic is the same as in the
+Claude Code plugin's `hooks/meter.ts`. A change to one should go to the other.

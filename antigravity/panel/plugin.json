@@ -1,0 +1,11 @@
+{
+  "name": "usage-meter-panel",
+  "displayName": "Usage Meter",
+  "version": "0.1.0",
+  "description": "Graphical Context, 5-hour, and Weekly usage dials with pace ticks, per-turn deltas, and burn-rate warnings inside the Antigravity side pane.",
+  "suggestedPrompts": [
+    "Open the Usage Meter panel",
+    "Show my current context and quota usage",
+    "Refresh the Usage Meter snapshot"
+  ]
+}
