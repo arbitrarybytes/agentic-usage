@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { dialsFromState, formatSnapshotText, getUsageSnapshot } from './snapshot.mjs'
+import { dialsFromState, formatSnapshotText, getUsageSnapshot, normalizeCliPayload } from './snapshot.mjs'
 import { buildAppHtml } from './ui-bundle.mjs'
 
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), 'server.mjs')
@@ -216,4 +216,128 @@ test('getUsageSnapshot reports unavailable rather than stale figures', async () 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('normalizeCliPayload converts agy usage --json command.data.groups shape', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-panel-cli-'))
+  const stateFile = join(dir, 'usage-state.json')
+  const cliPayload = {
+    status: 'SUCCESS',
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              {
+                id: 'gemini-weekly',
+                window: 'weekly',
+                remaining_fraction: 0.94667,
+                reset_time: '2026-01-11T14:00:00Z',
+              },
+              {
+                id: 'gemini-5h',
+                window: '5h',
+                remaining_fraction: 0.97308,
+                reset_time: '2026-01-05T16:00:00Z',
+              },
+            ],
+          },
+        ],
+      },
+    },
+  }
+
+  try {
+    const normalized = normalizeCliPayload(cliPayload)
+    assert.ok(normalized.quota['gemini-5h'])
+    assert.ok(normalized.quota['gemini-weekly'])
+
+    const snap = await getUsageSnapshot({
+      stateFile,
+      nowMs: NOW,
+      cliProbe: async () => cliPayload,
+    })
+    assert.equal(snap.available, true)
+    assert.equal(snap.source, 'agy-cli')
+    assert.deepEqual(snap.dials.map(d => d.id), ['gemini-5h', 'gemini-weekly'])
+    assert.equal(snap.dials[0].percent, 3)
+    assert.equal(snap.dials[1].percent, 5)
+    assert.match(snap.dials[0].caption, /resets in 4h/)
+    assert.match(snap.dials[1].caption, /resets in 6d 2h/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('getUsageSnapshot preserves 3p family when CLI payload omits model and handles multi-group edge cases', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-panel-3p-'))
+  const stateFile = join(dir, 'usage-state.json')
+  writeFileSync(
+    stateFile,
+    JSON.stringify({
+      version: 1,
+      family: '3p',
+      buckets: {},
+    }),
+    'utf8',
+  )
+
+  const multiGroupPayload = {
+    quota: {},
+    command: {
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              { id: 'gemini-5h', remaining_fraction: 0.9, reset_time: '2026-01-05T16:00:00Z' },
+            ],
+          },
+          {
+            name: 'Third-Party Models',
+            buckets: [
+              { id: '3p-5h', remaining_fraction: 0.6, reset_time: '2026-01-05T16:00:00Z' },
+              { id: '3p-weekly', remaining_fraction: 0.2, disabled: true, reset_time: '2026-01-11T14:00:00Z' },
+              { remaining_fraction: 0.5 },
+            ],
+          },
+        ],
+      },
+    },
+  }
+
+  try {
+    const snap = await getUsageSnapshot({
+      stateFile,
+      nowMs: NOW,
+      cliProbe: async () => multiGroupPayload,
+    })
+    assert.equal(snap.available, true)
+    assert.deepEqual(snap.dials.map(d => d.id), ['3p-5h'])
+    assert.equal(snap.dials[0].percent, 40)
+
+    const saved = JSON.parse(readFileSync(stateFile, 'utf8'))
+    assert.equal(saved.family, '3p')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('normalizeCliPayload handles edge cases cleanly', () => {
+  assert.equal(normalizeCliPayload(null), null)
+  assert.equal(normalizeCliPayload('bad'), null)
+
+  const withQuota = { quota: { 'gemini-5h': { remaining_fraction: 0.5 } } }
+  assert.equal(normalizeCliPayload(withQuota), withQuota)
+
+  const noGroups = { status: 'SUCCESS', command: { name: 'usage', data: {} } }
+  assert.equal(normalizeCliPayload(noGroups), noGroups)
+
+  const emptyGroups = { command: { data: { groups: [] } } }
+  assert.equal(normalizeCliPayload(emptyGroups), emptyGroups)
+
+  const malformed = { command: { data: { groups: [null, { buckets: 'nope' }, { buckets: [null, { id: 123 }] }] } } }
+  assert.equal(normalizeCliPayload(malformed), malformed)
 })

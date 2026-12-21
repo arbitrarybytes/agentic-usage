@@ -21,7 +21,7 @@ const execFileAsync = promisify(execFile)
  * Attempts to read JSON usage data from `agy usage --json`.
  * Returns `null` if `agy` is missing, times out, fails, or returns non-JSON.
  */
-async function probeAgyUsage({ timeoutMs = 2000 } = {}) {
+async function probeAgyUsage({ timeoutMs = 15000 } = {}) {
   try {
     const isWin = process.platform === 'win32'
     const { stdout } = await execFileAsync('agy', ['usage', '--json'], {
@@ -70,43 +70,87 @@ export function dialsFromState(state, nowMs, { staleMs = STALE_STATE_MS } = {}) 
 }
 
 /**
+ * Normalizes `agy usage --json` output into the status line payload shape
+ * expected by `dialsOf`. The CLI nests quota buckets under
+ * `command.data.groups[].buckets[]`, while status line payloads use `quota`.
+ */
+export function normalizeCliPayload(payload) {
+  if (payload === null || typeof payload !== 'object') return null
+  if (payload.quota && typeof payload.quota === 'object' && Object.keys(payload.quota).length > 0) return payload
+
+  const groups = payload.command?.data?.groups
+  if (!Array.isArray(groups)) return payload
+
+  const quota = {}
+  for (const group of groups) {
+    const buckets = group?.buckets
+    if (!Array.isArray(buckets)) continue
+    for (const bucket of buckets) {
+      if (bucket && typeof bucket === 'object' && typeof bucket.id === 'string') {
+        quota[bucket.id] = bucket
+      }
+    }
+  }
+
+  return Object.keys(quota).length > 0 ? { ...payload, quota } : payload
+}
+
+/** True when a payload explicitly identifies a model. */
+function hasModelInfo(model) {
+  return Boolean(
+    model &&
+      typeof model === 'object' &&
+      (String(model.id ?? '').trim() !== '' || String(model.display_name ?? '').trim() !== ''),
+  )
+}
+
+/**
  * Returns a normalized snapshot for the MCP App UI.
  * Never throws: returns `{ available: false, ... }` when no source has data.
  */
 export async function getUsageSnapshot({
   stateFile = resolveStateFile(process.env),
   allowCli = true,
-  nowMs = Date.now(),
+  nowMs,
   cliProbe = probeAgyUsage,
 } = {}) {
   const prevState = readState(stateFile)
 
   if (allowCli) {
-    const payload = await cliProbe()
+    const payload = normalizeCliPayload(await cliProbe())
+    const now = nowMs ?? Date.now()
     if (payload) {
-      const rawDials = dialsOf(payload, nowMs)
+      const explicitModel = hasModelInfo(payload.model)
+      const family = explicitModel ? familyOf(payload.model) : prevState.family === '3p' ? '3p' : 'gemini'
+      const rawDials = dialsOf(
+        explicitModel ? payload : { ...payload, model: { id: family } },
+        now,
+      )
       if (rawDials.length > 0) {
         // Save what was read, as the status line does, so both measure
-        // deltas from the same baseline.
-        const { dials, nextState, changed } = computeDeltas(rawDials, prevState, nowMs)
-        const family = familyOf(payload.model)
-        if (changed || prevState.family !== family) writeState(stateFile, { ...nextState, family })
+        // deltas from the same baseline. Preserve saved family when the CLI omits model.
+        const { dials, nextState, changed } = computeDeltas(rawDials, prevState, now)
+        const savedFamily = explicitModel ? family : prevState.family
+        if (changed || prevState.family !== savedFamily) {
+          writeState(stateFile, { ...nextState, ...(savedFamily ? { family: savedFamily } : {}) })
+        }
         return {
           available: true,
           source: 'agy-cli',
-          updatedAt: new Date(nowMs).toISOString(),
+          updatedAt: new Date(now).toISOString(),
           dials: forPanel(dials),
         }
       }
     }
   }
 
-  const stateDials = dialsFromState(prevState, nowMs)
+  const now = nowMs ?? Date.now()
+  const stateDials = dialsFromState(prevState, now)
   if (stateDials.length > 0) {
     return {
       available: true,
       source: 'state-file',
-      updatedAt: new Date(nowMs).toISOString(),
+      updatedAt: new Date(now).toISOString(),
       dials: forPanel(stateDials),
     }
   }
@@ -114,7 +158,7 @@ export async function getUsageSnapshot({
   return {
     available: false,
     source: 'none',
-    updatedAt: new Date(nowMs).toISOString(),
+    updatedAt: new Date(now).toISOString(),
     reason: 'No live data from `agy usage --json`, and nothing current in the status line state file.',
     dials: [],
   }
