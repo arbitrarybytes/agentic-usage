@@ -1,16 +1,23 @@
 // Run with: node --test antigravity/statusline/
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { dialsOf, duration, familyOf, limitDial, render } from './meter.mjs'
+import { computeDeltas, dialsOf, duration, familyOf, fitCaption, limitDial, render } from './meter.mjs'
+import { readState, writeState } from './state.mjs'
 
 const HOUR = 3600
 const NOW = Date.parse('2026-01-05T12:00:00Z')
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'statusline.mjs')
 const strip = text => text.replace(/\x1b\[[0-9;]*m/g, '')
+const withoutColorEnv = () => {
+  const { NO_COLOR: _n, TERM: _t, ...env } = process.env
+  return env
+}
 
 // Shaped like agy's documented payload; example figures only.
 const PAYLOAD = {
@@ -135,9 +142,215 @@ test('colour is ANSI, and off without it', () => {
 })
 
 test('the script reads stdin and prints the status line, or nothing on bad input', () => {
-  const run = input => execFileSync(process.execPath, [SCRIPT], { input, env: { ...process.env, NO_COLOR: '1' } }).toString()
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-test-'))
+  const stateFile = join(dir, 'usage-state.json')
+  try {
+    const run = input =>
+      execFileSync(process.execPath, [SCRIPT], {
+        input,
+        env: { ...process.env, NO_COLOR: '1', AGENTIC_USAGE_STATE_FILE: stateFile },
+      }).toString()
 
-  assert.match(run(JSON.stringify(PAYLOAD)), /^Context /)
-  assert.equal(run('not json'), '')
-  assert.equal(run(''), '')
+    assert.match(run(JSON.stringify(PAYLOAD)), /^Context /)
+    assert.equal(run('not json'), '')
+    assert.equal(run(''), '')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('computeDeltas tracks increases, preserves within TTL, expires, and resets', () => {
+  const base = dialsOf(PAYLOAD, NOW)
+  const first = computeDeltas(base, { version: 1, buckets: {} }, NOW)
+
+  assert.equal(first.changed, true)
+  assert.equal(first.dials[1].delta, undefined)
+
+  // Usage rises by 3% on gemini-5h (0.18 -> 0.15 remaining_fraction).
+  const higher = {
+    ...PAYLOAD,
+    quota: {
+      ...PAYLOAD.quota,
+      'gemini-5h': { remaining_fraction: 0.15, reset_in_seconds: 109 * 60 },
+    },
+  }
+  const second = computeDeltas(dialsOf(higher, NOW + 60_000), first.nextState, NOW + 60_000)
+
+  assert.equal(second.changed, true)
+  assert.equal(Math.round(second.dials[1].delta), 3)
+  assert.match(strip(render(second.dials, { width: 120 })), /out in \S+ \(\+3%\)/)
+
+  // Unchanged call within TTL preserves the delta without rewriting state.
+  const third = computeDeltas(dialsOf(higher, NOW + 90_000), second.nextState, NOW + 90_000)
+  assert.equal(third.changed, false)
+  assert.equal(Math.round(third.dials[1].delta), 3)
+
+  // After TTL expires, delta disappears and state updates.
+  const expired = computeDeltas(dialsOf(higher, NOW + 10 * 60_000), second.nextState, NOW + 10 * 60_000)
+  assert.equal(expired.changed, true)
+  assert.equal(expired.dials[1].delta, undefined)
+
+  // Window reset clears delta immediately.
+  const reset = {
+    ...PAYLOAD,
+    quota: {
+      ...PAYLOAD.quota,
+      'gemini-5h': { remaining_fraction: 0.99, reset_in_seconds: 5 * HOUR },
+    },
+  }
+  const afterReset = computeDeltas(dialsOf(reset, NOW + 120_000), second.nextState, NOW + 120_000)
+  assert.equal(afterReset.changed, true)
+  assert.equal(afterReset.dials[1].delta, undefined)
+})
+
+test('statusline.mjs persists state and prints (+delta%) across invocations', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-delta-'))
+  const stateFile = join(dir, 'usage-state.json')
+  try {
+    const run = payload =>
+      execFileSync(process.execPath, [SCRIPT], {
+        input: JSON.stringify(payload),
+        env: { ...process.env, NO_COLOR: '1', AGENTIC_USAGE_STATE_FILE: stateFile },
+      }).toString()
+
+    const firstOut = strip(run(PAYLOAD))
+    assert.doesNotMatch(firstOut, /\(\+/)
+
+    const bumped = {
+      ...PAYLOAD,
+      quota: {
+        ...PAYLOAD.quota,
+        'gemini-5h': { remaining_fraction: 0.15, reset_in_seconds: 109 * 60 },
+      },
+    }
+    const secondOut = strip(run(bumped))
+    assert.match(secondOut, /\(\+3%\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('state helpers handle missing, corrupt, and valid files safely', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-state-'))
+  const file = join(dir, 'state.json')
+  try {
+    assert.deepEqual(readState(file), { version: 1, buckets: {} })
+
+    writeFileSync(file, '{broken json', 'utf8')
+    assert.deepEqual(readState(file), { version: 1, buckets: {} })
+
+    const sample = { version: 1, buckets: { 'gemini-5h': { used: 42, delta: 2, changedAt: NOW } } }
+    assert.equal(writeState(file, sample), true)
+    assert.deepEqual(readState(file), sample)
+    assert.deepEqual(readdirSync(dir), ['state.json'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a saved bucket older than an hour is no baseline: no delta, fresh start', () => {
+  const dials = dialsOf(PAYLOAD, NOW)
+  const used = dials[1].used
+  const yesterday = NOW - 24 * HOUR * 1000
+  const old = { version: 1, buckets: { [dials[1].id]: { used: used - 40, delta: 0, changedAt: yesterday, seenAt: yesterday } } }
+
+  const result = computeDeltas(dials, old, NOW)
+  assert.equal(result.dials[1].delta, undefined)
+  assert.equal(result.changed, true)
+  assert.equal(result.nextState.buckets[dials[1].id].used, used)
+  assert.equal(result.nextState.buckets[dials[1].id].seenAt, NOW)
+  assert.doesNotMatch(strip(render(result.dials, { width: 120 })), /\(\+/)
+
+  // Entries saved before seenAt existed are aged by changedAt.
+  const legacy = { version: 1, buckets: { [dials[1].id]: { used: used - 40, delta: 0, changedAt: yesterday } } }
+  assert.equal(computeDeltas(dials, legacy, NOW).dials[1].delta, undefined)
+})
+
+test('an unchanged bucket refreshes its seenAt at most once a minute', () => {
+  const dials = dialsOf(PAYLOAD, NOW)
+  const first = computeDeltas(dials, { version: 1, buckets: {} }, NOW)
+
+  assert.equal(computeDeltas(dials, first.nextState, NOW + 30_000).changed, false)
+  const later = computeDeltas(dials, first.nextState, NOW + 61_000)
+  assert.equal(later.changed, true)
+  assert.equal(later.nextState.buckets[dials[1].id].seenAt, NOW + 61_000)
+  assert.equal(later.nextState.buckets[dials[1].id].changedAt, NOW)
+
+  // Seen every minute, a bucket idle for two hours still measures the next turn.
+  let state = first.nextState
+  for (let t = 60_000; t <= 2 * HOUR * 1000; t += 60_000) state = computeDeltas(dials, state, NOW + t).nextState
+  const bumped = dials.map((d, i) => (i === 1 ? { ...d, used: d.used + 3 } : d))
+  const after = computeDeltas(bumped, state, NOW + 2 * HOUR * 1000 + 1)
+  assert.equal(Math.round(after.dials[1].delta), 3)
+})
+
+test('the delta tag survives a long caption: the caption is cut, not the tag', () => {
+  const dial = { caption: 'limit reached, resets in 4h 59m', delta: 3 }
+  const fitted = fitCaption(dial, 23)
+  assert.ok(fitted.length <= 23, fitted)
+  assert.match(fitted, / \(\+3%\)$/)
+
+  // "resets in" shortens to "resets" before anything is cut.
+  assert.equal(fitCaption({ caption: 'resets in 4d 23h', delta: 1.5 }, 23), 'resets 4d 23h (+1.5%)')
+  assert.equal(fitCaption({ caption: 'out in 34m', delta: 3 }, 23), 'out in 34m (+3%)')
+  assert.equal(fitCaption({ caption: '', delta: 3 }, 23), '(+3%)')
+  // Too narrow for both, the tag wins; no delta, plain truncation.
+  assert.equal(fitCaption({ caption: 'limit reached', delta: 3 }, 8), '(+3%)')
+  assert.equal(fitCaption({ caption: 'limit reached, resets in 4h 59m' }, 23), 'limit reached, resets …')
+
+  const full = {
+    ...PAYLOAD,
+    quota: { ...PAYLOAD.quota, 'gemini-5h': { remaining_fraction: 0, reset_in_seconds: 4 * HOUR + 59 * 60 } },
+  }
+  const dials = dialsOf(full, NOW).map(d => (d.id === 'gemini-5h' ? { ...d, delta: 3 } : d))
+  assert.match(strip(render(dials, { width: 120 })), /\(\+3%\)/)
+})
+
+test('colour is off with NO_COLOR or TERM=dumb', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-color-'))
+  try {
+    const run = extra =>
+      execFileSync(process.execPath, [SCRIPT], {
+        input: JSON.stringify(PAYLOAD),
+        env: { ...withoutColorEnv(), AGENTIC_USAGE_STATE_FILE: join(dir, 's.json'), ...extra },
+      }).toString()
+
+    assert.match(run({ TERM: 'xterm-256color' }), /\x1b\[/)
+    assert.doesNotMatch(run({ TERM: 'dumb' }), /\x1b\[/)
+    assert.doesNotMatch(run({ NO_COLOR: '1' }), /\x1b\[/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("the script saves the model's quota family for the panel", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-family-'))
+  const stateFile = join(dir, 'usage-state.json')
+  try {
+    const run = payload =>
+      execFileSync(process.execPath, [SCRIPT], {
+        input: JSON.stringify(payload),
+        env: { ...process.env, NO_COLOR: '1', AGENTIC_USAGE_STATE_FILE: stateFile },
+      })
+
+    run(PAYLOAD)
+    assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).family, 'gemini')
+    run({ ...PAYLOAD, model: { id: 'claude-sonnet', display_name: 'Claude Sonnet' } })
+    assert.equal(JSON.parse(readFileSync(stateFile, 'utf8')).family, '3p')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a failed write leaves no temp file behind', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-tmp-'))
+  try {
+    // A directory where the file should be makes the rename fail on every platform.
+    const target = join(dir, 'usage-state.json')
+    mkdirSync(target)
+    assert.equal(writeState(target, { version: 1, buckets: {} }), false)
+    assert.deepEqual(readdirSync(dir), ['usage-state.json'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

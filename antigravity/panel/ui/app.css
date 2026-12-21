@@ -1,0 +1,167 @@
+:root {
+  color-scheme: light dark;
+  --bg: var(--color-background-primary, #ffffff);
+  --bg-card: var(--color-background-secondary, #f5f7fa);
+  --fg: var(--color-text-primary, #1f2937);
+  --fg-muted: var(--color-text-secondary, #6b7280);
+  --border: var(--color-border-primary, #e5e7eb);
+  --green: #2e9e6a;
+  --amber: #d99a2b;
+  --red: #e0544b;
+  --tick: #6b7280;
+  --track: rgba(138, 138, 138, 0.28);
+  --font: var(--font-sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: var(--color-background-primary, #111317);
+    --bg-card: var(--color-background-secondary, #1a1e24);
+    --fg: var(--color-text-primary, #f3f4f6);
+    --fg-muted: var(--color-text-secondary, #9ca3af);
+    --border: var(--color-border-primary, #2c313a);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-header,
+.panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.badge {
+  font-size: 11px;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--fg);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  opacity: 0.9;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.alert-banner {
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  border: 1px solid var(--amber);
+  background: rgba(217, 154, 43, 0.12);
+}
+
+.alert-banner.band-red {
+  border-color: var(--red);
+  background: rgba(224, 84, 75, 0.12);
+}
+
+.dials-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.dial-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.dial-svg {
+  width: 116px;
+  height: 70px;
+  overflow: visible;
+}
+
+.dial-label {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.dial-caption {
+  font-size: 11px;
+  color: var(--fg-muted);
+  text-align: center;
+  min-height: 16px;
+}
+
+.dial-caption.warning {
+  font-weight: 600;
+}
+
+.dial-caption.band-amber {
+  color: var(--amber);
+}
+
+.dial-caption.band-red {
+  color: var(--red);
+}
+
+.empty-state {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  color: var(--fg-muted);
+  background: var(--bg-card);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.meta {
+  font-size: 11px;
+  color: var(--fg-muted);
+}
