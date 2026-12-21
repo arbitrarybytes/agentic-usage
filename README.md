@@ -105,7 +105,7 @@ Context ██░░░░░░░░  14%   5-hour  ██████┃█�
 Gemini 4 Argon (Medium)   out in 42m                resets in 5d
 ```
 
-<img width="1591" height="621" alt="image" src="https://github.com/user-attachments/assets/cdd05060-c261-4cf5-acbf-827b79e7dc05" />
+<img width="1591" height="621" alt="usage-meter status line in the Antigravity CLI, with Context, 5-hour and Weekly bars" src="https://github.com/user-attachments/assets/cdd05060-c261-4cf5-acbf-827b79e7dc05" />
 
 
 - **Context**: how full the context window is. agy measures it against its
