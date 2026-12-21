@@ -22,8 +22,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # The repository uses SHA-256 object IDs. actions/checkout starts a SHA-1
+      # repository and can't fetch them, so clone directly: git clone takes
+      # the object format from the remote.
       - name: Checkout repository
-        uses: actions/checkout@v4
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" clone --depth 1 --no-tags --branch "$GITHUB_REF_NAME" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            git -c http.extraheader="$auth" fetch --depth 1 --no-tags origin "$GITHUB_SHA"
+            git checkout --detach "$GITHUB_SHA"
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
