@@ -1,4 +1,4 @@
-// The dial and the pill bar that graphical surfaces draw, as SVG text. Pure functions.
+// The dial and the bar that graphical surfaces draw, as SVG text. Pure functions.
 import type { Dial } from './meter'
 
 export type Tone = 'green' | 'yellow' | 'red'
@@ -36,7 +36,7 @@ const segment = (i: number) => {
   const outer = R + 6
   const inner = R - 6
 
-  return `M${at(from, outer)}A${outer} ${outer} 0 0 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 0 0 ${at(from, inner)}Z`
+  return `path d="M${at(from, outer)}A${outer} ${outer} 0 0 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 0 0 ${at(from, inner)}Z"`
 }
 
 /**
@@ -60,37 +60,33 @@ function parts(percent: number, count: number, shape: (i: number) => string, sta
   const isHigh = toneOf(percent) === 'red'
 
   return Array.from({ length: count }, (_, i) => {
-    const track = `<path d="${shape(i)}" fill="#8A8A8A" fill-opacity=".22" stroke="none"/>`
+    const track = `<${shape(i)} fill="#8A8A8A" fill-opacity=".22" stroke="none"/>`
     if (i >= lit) return track
 
     const colour = FILL[toneOf((i * 100) / count)]
     const last = isHigh && i === lit - 1 ? ' class="on last"' : ' class="on"'
 
-    return `${track}<path${last} style="--d:${startMs + i * stepMs}ms" d="${shape(i)}" fill="${colour}" stroke="${colour}"/>`
+    return `${track}<${shape(i)}${last} style="--d:${startMs + i * stepMs}ms" fill="${colour}" stroke="${colour}"/>`
   }).join('')
 }
 
-const PILLS = 20
-const PITCH = 20
+/** The bar's height in CSS pixels. */
+export const BAR_HEIGHT = 14
 
-/** One pill of the bar: a flat run with round ends. */
-const pill = (i: number) => `M${i * PITCH + 5} 5.5H${(i + 1) * PITCH - 5}`
+/** One segment of the bar. Across, it is in percent, so the bar has any width. */
+const block = (i: number) =>
+  `rect x="${(1.8 + i * 9.68).toFixed(2)}%" y="3" width="9.28%" height="${BAR_HEIGHT - 6}" rx="1"`
 
 /**
- * A flat bar of twenty pills, 5% each. It has no size of its own, so it fills
- * the width of what holds it.
+ * The dial made flat: its ten segments in a row, in an outlined rectangle. It
+ * takes the width of what holds it, and keeps its height.
  */
-export function pillBarSvg(percent: number): string {
-  // A pill is a thick line with round ends, so its colour is its stroke.
-  const drawn = parts(percent, PILLS, pill, 0, 28).replaceAll(
-    'fill="#8A8A8A" fill-opacity=".22" stroke="none"',
-    'stroke="#8A8A8A" stroke-opacity=".22"',
-  )
-
+export function barSvg(percent: number): string {
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PILLS * PITCH} 11">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${BAR_HEIGHT}">`,
     MOTION,
-    `<g stroke-width="8" stroke-linecap="round">${drawn}</g>`,
+    `<rect x=".3%" y=".5" width="99.4%" height="${BAR_HEIGHT - 1}" rx="3" fill="none" stroke="#8A8A8A" stroke-opacity=".55"/>`,
+    `<g stroke-width="0">${parts(percent, SEGMENTS, block, 0, 55)}</g>`,
     `</svg>`,
   ].join('')
 }

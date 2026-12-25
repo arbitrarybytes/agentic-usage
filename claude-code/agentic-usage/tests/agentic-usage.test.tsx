@@ -19,7 +19,7 @@ import {
   wordingFor,
   wordingOf,
 } from '../hooks/meter'
-import { FILL, dialSvg, pillBarSvg, toneOf } from '../hooks/gauge'
+import { FILL, barSvg, dialSvg, toneOf } from '../hooks/gauge'
 import type { Reading } from '../types'
 
 // Example figures only.
@@ -303,37 +303,35 @@ test('segments light up in turn, and only a high dial pulses', () => {
   expect(dialSvg(context!)).toContain('prefers-reduced-motion:no-preference')
 })
 
-test('the pill bar has twenty pills in the colours of the scale', () => {
-  const lit = (percent: number) => {
-    const svg = pillBarSvg(percent)
+test('the bar is the dial made flat: ten segments in the same colours', () => {
+  const lit = (svg: string) =>
+    Object.values(FILL).map(colour => svg.split(`fill="${colour}"`).length - 1)
+  const [context] = dialsOf(READING, NOW)
 
-    return Object.values(FILL).map(colour => svg.split(`stroke="${colour}"`).length - 1)
+  for (const percent of [0, 7, 46, 50, 64, 85, 100, 104]) {
+    expect(lit(barSvg(percent))).toEqual(lit(dialSvg({ ...context!, percent })))
   }
-  expect(lit(0)).toEqual([0, 0, 0])
-  expect(lit(46)).toEqual([10, 0, 0])
-  expect(lit(64)).toEqual([10, 3, 0])
-  expect(lit(100)).toEqual([10, 6, 4])
-  expect(lit(104)).toEqual([10, 6, 4])
-  expect(pillBarSvg(46).split('stroke="#8A8A8A"').length - 1).toBe(20)
-  // No size of its own: it takes the width of the dials under it.
-  expect(pillBarSvg(46)).not.toMatch(/<svg[^>]* width=/)
+  expect(lit(barSvg(64))).toEqual([5, 2, 0])
+  // The outline, then ten empty segments.
+  expect(barSvg(0).split('<rect').length - 1).toBe(11)
+  expect(barSvg(46)).toMatch(/<svg[^>]* width="100%"/)
 })
 
-test('mini draws the context as a bar over the two limit dials', { options: { layout: 'mini' } }, async ($, on) => {
+test('mini draws the two limit dials over a context bar', { options: { layout: 'mini' } }, async ($, on) => {
   seed(on)
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
 
     if (surface === 'terminal') {
-      // The same as `grouped`.
+      // The rows of `grouped`, with the context last.
       expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe(
         `Ctx ${'█'.repeat(10)}${'░'.repeat(60)} 13%`,
       )
     } else {
       const drawings = await ui.findAll({ type: 'Svg' })
-      expect(drawings.map(d => d.props.alt)).toEqual(['Context 13%', '5-hour 82%', 'Weekly 20%'])
-      expect(drawings.map(d => d.props.width)).toEqual([undefined, 68, 68])
+      expect(drawings.map(d => d.props.alt)).toEqual(['5-hour 82%', 'Weekly 20%', 'Context 13%'])
+      expect(drawings.map(d => d.props.width)).toEqual([68, 68, undefined])
       expect(await ui.find({ type: 'Text', text: /^Context 13%$/ })).toBeTruthy()
       expect(await ui.find({ type: 'Text', text: /^130k \/ 1M$/ })).toBeTruthy()
     }

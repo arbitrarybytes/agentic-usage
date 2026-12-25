@@ -58,10 +58,11 @@ from 80%. When the drawing changes, the used segments light up one after the
 other. From 80%, the last segment pulses three times. If your system asks for
 reduced motion, the dials do not move.
 
-`mini` keeps the 5-hour and Weekly dials, and draws the context as a flat bar
-above them. The bar has twenty pills of 5% each, in the same colours as the
-dials. It is as wide as the two dials together. In the terminal, `mini` is the
-same as `grouped`.
+`mini` keeps the 5-hour and Weekly dials, and draws the context on one line
+below them: the name, the percentage, a bar and the tokens. The bar is a dial
+made flat: the same ten segments and colours, in an outlined rectangle. The line
+is as wide as the two dials together. In the terminal, `mini` draws the rows of
+`grouped`, with the context row last.
 
 `grouped` draws two rows. The limit dials are on the second row, as in
 `compact`. The context bar is on the first row, and it is as wide as the second
@@ -109,7 +110,7 @@ To change the layout:
 | `hooks/hooks.json` | the hooks module to load |
 | `hooks/register.tsx` | the meter: usage readings, the dials, the toasts |
 | `hooks/meter.ts` | the arithmetic: pace, run-out, colour bands, captions, layout text, alerts |
-| `hooks/gauge.ts` | the radial dial and the pill bar that the desktop, VS Code and mobile surfaces draw |
+| `hooks/gauge.ts` | the radial dial and the bar that the desktop, VS Code and mobile surfaces draw |
 | `types/index.d.ts` | the shape of the state the meter keeps for the session |
 | `tests/agentic-usage.test.tsx` | tests, run with `claude plugin test claude-code/agentic-usage` |
 | `tsconfig.json` | type-checking, once Claude Code has loaded the plugin and written `.claude-plugin/types/` |

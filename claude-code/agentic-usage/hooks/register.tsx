@@ -23,7 +23,7 @@ import {
   staleKeys,
 } from './meter'
 import type { Band, Dial, Part } from './meter'
-import { FILL, INK, dialSvg, pillBarSvg, toneOf } from './gauge'
+import { FILL, INK, barSvg, dialSvg, toneOf } from './gauge'
 
 // Change a tag when that value's shape changes: an older version's value,
 // which outlives a reload, is then read as the initial one.
@@ -229,12 +229,12 @@ export const register: Register = (on, options) => {
         )
       }
 
-      // No pictures in the terminal: `mini` is the same idea drawn in text.
+      // No pictures in the terminal: `mini` is `grouped` with the context last.
       if (layout === 'grouped' || layout === 'mini') {
         const group = groupedOf(dials, e.props.bodyColumns)
 
         return (
-          <Box flexDirection="column">
+          <Box flexDirection={layout === 'mini' ? 'column-reverse' : 'column'}>
             {group.context && small(group.context, group.cells, [])}
             {group.limits.length > 0 && (
               <Box flexDirection="row" flexWrap="wrap" columnGap={DIAL_GAP}>
@@ -414,22 +414,23 @@ export const register: Register = (on, options) => {
     const limits = dials.filter(d => d.id !== 'context')
     if (layout !== 'mini' || !context || limits.length === 0) return row(dials)
 
-    // As wide as the row of limit dials: the bar has no width of its own.
+    // The context line is as wide as the limit dials: its bar has no width of its
+    // own (`width={0}`), and grows into what the dials leave.
     return (
-      <Box flexDirection="column" alignSelf="flex-start" rowGap={0.3} paddingTop={0.2}>
-        <Box key={context.id} flexDirection="column">
-          <Svg source={pillBarSvg(context.percent)} alt={`${context.label} ${context.percent}%`} />
-          <Box flexDirection="row" flexWrap="nowrap" justifyContent="space-between" columnGap="md">
-            <Text>
-              {nameOf(context)}
-              <Text weight="semibold" color={INK[toneOf(context.percent)]}>
-                {` ${context.percent}%`}
-              </Text>
-            </Text>
-            <Box>{linesOf(context)}</Box>
-          </Box>
-        </Box>
+      <Box flexDirection="column" alignSelf="flex-start" rowGap={0.3}>
         {row(limits)}
+        <Box key={context.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
+          <Text>
+            {nameOf(context)}
+            <Text size="footnote" weight="semibold" color={INK[toneOf(context.percent)]}>
+              {` ${context.percent}%`}
+            </Text>
+          </Text>
+          <Box width={0} flexGrow={1}>
+            <Svg source={barSvg(context.percent)} alt={`${context.label} ${context.percent}%`} />
+          </Box>
+          <Box>{linesOf(context)}</Box>
+        </Box>
       </Box>
     )
   })
