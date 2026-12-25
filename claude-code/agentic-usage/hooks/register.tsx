@@ -289,21 +289,27 @@ export const register: Register = (on, options) => {
     if (layout === 'default' || !context || limits.length === 0) return row(dials)
 
     // The context line is as wide as the limit dials: its bar has no width of its
-    // own (`width={0}`), and grows into what the dials leave.
+    // own (`width={0}`), and grows into what the dials leave. The row around the
+    // group keeps it from taking the width of the panel. A bar stops at 300 CSS
+    // pixels, so with more than two limits it has a width instead.
+    const barWidth = limits.length > 2 ? { width: 38 } : { width: 0, flexGrow: 1 }
+
     return (
-      <Box flexDirection="column" alignSelf="flex-start" rowGap={0.3}>
-        {row(limits)}
-        <Box key={context.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
-          <Text>
-            {nameOf(context)}
-            <Text size="footnote" weight="semibold" color={INK[toneOf(context.percent)]}>
-              {` ${context.percent}%`}
+      <Box flexDirection="row">
+        <Box flexDirection="column" rowGap={0.3}>
+          {row(limits)}
+          <Box key={context.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
+            <Text>
+              {nameOf(context)}
+              <Text size="footnote" weight="semibold" color={INK[toneOf(context.percent)]}>
+                {` ${context.percent}%`}
+              </Text>
             </Text>
-          </Text>
-          <Box width={0} flexGrow={1}>
-            <Svg source={barSvg(context.percent)} alt={`${context.label} ${context.percent}%`} />
+            <Box {...barWidth}>
+              <Svg source={barSvg(context.percent)} alt={`${context.label} ${context.percent}%`} />
+            </Box>
+            <Box>{linesOf(context)}</Box>
           </Box>
-          <Box>{linesOf(context)}</Box>
         </Box>
       </Box>
     )

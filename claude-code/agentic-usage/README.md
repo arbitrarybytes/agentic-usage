@@ -14,11 +14,11 @@ Before version 0.4.1, the name of this plugin was `usage-meter`. To move an old
 install to the new name, run:
 
 ```sh
-claude plugin marketplace update agentic-usage
-claude plugin install agentic-usage@agentic-usage
+claude plugin marketplace remove agentic-usage
+claude plugin install agentic-usage --marketplace arbitrarybytes/agentic-usage
 ```
 
-Your layout setting moves to the new name.
+This sets the layout to `default`.
 
 ## What the text means
 

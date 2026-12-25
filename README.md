@@ -104,8 +104,17 @@ two bands.
 ### Update or remove
 
 ```sh
+claude plugin marketplace update agentic-usage
 claude plugin update agentic-usage@agentic-usage
 claude plugin uninstall agentic-usage
+```
+
+If the marketplace update fails, remove the marketplace and install the plugin
+again. This also sets the layout to `default`:
+
+```sh
+claude plugin marketplace remove agentic-usage
+claude plugin install agentic-usage --marketplace arbitrarybytes/agentic-usage
 ```
 
 ## Antigravity CLI: status line

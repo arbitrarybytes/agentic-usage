@@ -402,6 +402,10 @@ test('the grouped layout draws the limits, and the context bar below', { options
       const drawings = await ui.findAll({ type: 'Svg' })
       expect(drawings.map(d => d.props.alt)).toEqual(['5-hour 82%', 'Weekly 20%', 'Context 13%'])
       expect(drawings.map(d => d.props.width)).toEqual([68, 68, undefined])
+      // A row around the group, or the group takes the whole panel's width.
+      const [outer, group] = await ui.findAll({ type: 'Box' })
+      expect(outer?.props.flexDirection).toBe('row')
+      expect(group?.props.flexDirection).toBe('column')
       expect(await ui.find({ type: 'Text', text: /^Context 13%$/ })).toBeTruthy()
       expect(await ui.find({ type: 'Text', text: /^130k \/ 1M$/ })).toBeTruthy()
     }
