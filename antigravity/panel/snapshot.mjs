@@ -30,8 +30,7 @@ function isExecutableFile(file) {
 
 /**
  * The absolute path of `agy` on `PATH`, or `null`. Empty and relative entries
- * are skipped, so the working folder is never searched: Windows would search
- * it first and could run a file planted there.
+ * are skipped, so the result does not depend on the working folder.
  */
 export function resolveAgy(env, platform, isFile = isExecutableFile) {
   const isWin = platform === 'win32'

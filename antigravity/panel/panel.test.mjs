@@ -351,15 +351,15 @@ test('normalizeCliPayload handles edge cases cleanly', () => {
   assert.equal(normalizeCliPayload(malformed), malformed)
 })
 
-test('resolveAgy skips empty and relative PATH entries, so a planted file never wins', () => {
-  // Every relative candidate "exists", as a file planted in the working folder would.
-  const planted = file => !/^([a-z]:)?[\\/]/i.test(file) || /^[\\/](?![\\/])/.test(file)
+test('resolveAgy uses only absolute PATH entries', () => {
+  // Every relative candidate "exists", to show that none is used.
+  const relative = file => !/^([a-z]:)?[\\/]/i.test(file) || /^[\\/](?![\\/])/.test(file)
   const winEnv = { Path: ';.;bin;..\\tools;C:relative;\\rooted;C:\\agy\\bin', PATHEXT: '.EXE' }
   assert.equal(
-    resolveAgy(winEnv, 'win32', file => planted(file) || file === 'C:\\agy\\bin\\agy.exe'),
+    resolveAgy(winEnv, 'win32', file => relative(file) || file === 'C:\\agy\\bin\\agy.exe'),
     'C:\\agy\\bin\\agy.exe',
   )
-  assert.equal(resolveAgy(winEnv, 'win32', planted), null)
+  assert.equal(resolveAgy(winEnv, 'win32', relative), null)
 
   const posixEnv = { PATH: ':.:bin:/opt/agy/bin' }
   const isFile = file => !file.startsWith('/') || file === '/opt/agy/bin/agy'
