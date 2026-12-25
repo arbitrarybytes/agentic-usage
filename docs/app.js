@@ -141,6 +141,23 @@
     return out;
   }
 
+  // A dial on a row of its own: where it is too wide, the delta tag goes first, then "limit reached" becomes "full".
+  function narrowDial(d, layout, width) {
+    var level = LEVELS[LEVELS.length - 1], cell = rowDial(d, layout, level);
+    if (segsLen(cell) <= width) return cell;
+    var bare = {};
+    for (var k in d) if (k !== 'delta') bare[k] = d[k];
+    var untagged = rowDial(bare, layout, level);
+    if (segsLen(untagged) <= width) return untagged;
+    var state = -1;
+    untagged.forEach(function (s, i) { if (s.text === 'limit reached') state = i; });
+    if (state < 0) return untagged;
+    var short = untagged.slice();
+    short[state] = { text: 'full', cls: untagged[state].cls };
+    var isCut = segsLen(untagged.slice(0, state + 1)) >= width;
+    return isCut || segsLen(short) <= width ? short : untagged;
+  }
+
   // One row at the longest wording that fits, else as many rows as the shortest wording needs.
   function renderRow(dials, layout, width) {
     var between = layout === 'text' ? { text: ' \u00B7 ', cls: 'dim' } : { text: '   ' };
@@ -151,7 +168,8 @@
       if (segsLen(rowOf(cells)) <= width) return [rowOf(cells)];
     }
     var rows = [];
-    cells.forEach(function (cell) {
+    dials.forEach(function (d) {
+      var cell = narrowDial(d, layout, width);
       var last = rows[rows.length - 1];
       if (last && segsLen(rowOf(last.concat([cell]))) <= width) last.push(cell);
       else rows.push([cell]);

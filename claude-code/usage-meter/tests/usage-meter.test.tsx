@@ -432,6 +432,37 @@ test('a measurement keeps what it does not carry', () => {
   expect(mergeReading(READING, next)).toEqual(next)
 })
 
+test('a /clear drops the context figure and keeps the limits', async ($, on) => {
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('session.end', ($, e) => ({ sessionId: e.sessionId }))
+  on('clock.now', () => ({ value: NOW }))
+  on('ui.toast', () => ({ value: undefined }))
+
+  await $.session.measure({
+    context: { window: 200_000, tokens: 26_000, percent: 13 },
+    rateLimits: [{ kind: 'five_hour', percentUsed: 40 }],
+    changed: ['context', 'rateLimits'],
+  })
+
+  const shown = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    const text = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('\n')
+    await ui.unmount()
+
+    return text
+  }
+  const end = (reason: 'clear' | 'other') =>
+    $.session.end({ reason, sessionId: 'example', resume: { id: 'example' } })
+
+  await end('other')
+  expect(await shown()).toContain('13%')
+
+  await end('clear')
+  const after = await shown()
+  expect(after).not.toContain('13%')
+  expect(after).toContain('40%')
+})
+
 test('an empty measurement after a full one does not blank the band', async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('clock.now', () => ({ value: NOW }))

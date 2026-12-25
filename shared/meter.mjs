@@ -429,6 +429,29 @@ function rowDial(dial, layout, level) {
 }
 
 /**
+ * A dial at the shortest wording, for a row of its own. The limit's state and
+ * its reset time matter more than the delta tag: where the row is wider than
+ * `width`, the tag goes first. Then `limit reached` becomes `full`, if that
+ * keeps the reset time whole or if the longer text would itself be cut.
+ */
+function narrowDial(dial, layout, width) {
+  const level = LEVELS.at(-1)
+  const cell = rowDial(dial, layout, level)
+  if (widthOf(cell) <= width) return cell
+
+  const untagged = rowDial({ ...dial, delta: undefined }, layout, level)
+  if (widthOf(untagged) <= width) return untagged
+
+  const state = untagged.findIndex(s => s.text === 'limit reached')
+  if (state < 0) return untagged
+
+  const short = untagged.map((s, i) => (i === state ? { ...s, text: 'full' } : s))
+  const isCut = widthOf(untagged.slice(0, state + 1)) >= width
+
+  return isCut || widthOf(short) <= width ? short : untagged
+}
+
+/**
  * The rows of a one-row layout, as segments: one row at the longest wording
  * that fits, else as many rows as the shortest wording needs, each cut to
  * `width`.
@@ -445,7 +468,7 @@ function fitRows(dials, layout, width) {
   }
 
   const rows = []
-  for (const cell of cells) {
+  for (const cell of dials.map(d => narrowDial(d, layout, width))) {
     const last = rows.at(-1)
     if (last && widthOf(rowOf([...last, cell])) <= width) last.push(cell)
     else rows.push([cell])

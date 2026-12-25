@@ -371,7 +371,7 @@ test('a limit at exactly 100% shows in every layout at every width', () => {
         const out = render(dials, { width, layout, color: false })
         const where = `${layout} ${width}: ${out}`
         assert.ok(out.includes('100%'), where)
-        assert.match(out, layout === 'full' ? /limit reached|full/ : /limit reached/, where)
+        assert.match(out, /limit reached|full/, where)
         for (const line of out.split('\n')) assert.ok(line.length <= width, where)
       }
     }

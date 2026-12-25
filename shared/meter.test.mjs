@@ -122,7 +122,7 @@ test('a row is reworded to fit, then wrapped, and a wide dial cut', () => {
   assert.equal(view(90), 'Ctx 13% · 5h 82% (+3%), resets in 1h 50m, runs out in ~42m · Week 20%, resets in 4h')
   assert.equal(view(75), 'Ctx 13% · 5h 82% (+3%), resets 1h 50m, out ~42m · Week 20%, resets 4h')
   assert.equal(view(50), 'Ctx 13% · 5h 82% (+3%), resets 1h 50m, out ~42m\nWeek 20%, resets 4h')
-  assert.equal(view(20), 'Ctx 13%\n5h 82% (+3%), reset…\nWeek 20%, resets 4h')
+  assert.equal(view(20), 'Ctx 13%\n5h 82%, resets 1h 5…\nWeek 20%, resets 4h')
 })
 
 test('no layout draws a line wider than the terminal, and colour adds no width', () => {
@@ -150,6 +150,21 @@ test('the layout comes from the argument, then the environment, else compact', (
 test('a bare `limit reached` shortens to `full` where nothing longer fits', () => {
   assert.equal(fitCaption({ caption: 'limit reached' }, 13), 'limit reached')
   assert.equal(fitCaption({ caption: 'limit reached' }, 5), 'full')
+})
+
+test('a narrow row drops the delta tag, then shortens `limit reached`, before it cuts the reset time', () => {
+  const dial = { ...limit(100, 110 * 60), delta: 3 }
+  const at = (width, layout) => render([dial], { width, layout, color: false })
+  assert.equal(at(80), '5h █████ 100% (+3%) limit reached · resets in 1h 50m')
+  assert.equal(at(49), '5h █████ 100% (+3%) limit reached · resets 1h 50m')
+  assert.equal(at(48), '5h █████ 100% limit reached · resets 1h 50m')
+  assert.equal(at(43), '5h █████ 100% limit reached · resets 1h 50m')
+  assert.equal(at(42), '5h █████ 100% full · resets 1h 50m')
+  assert.equal(at(34), '5h █████ 100% full · resets 1h 50m')
+  assert.equal(at(33), '5h █████ 100% limit reached · re…')
+  assert.equal(at(28), '5h █████ 100% limit reached…')
+  assert.equal(at(27), '5h █████ 100% full · reset…')
+  assert.equal(at(30, 'text'), '5h 100%, full, resets 1h 50m')
 })
 
 const groupedView = (width, dials = DIALS) => render(dials, { width, layout: 'grouped', color: false }).split('\n')
