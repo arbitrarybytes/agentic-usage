@@ -1,7 +1,7 @@
 // Run with: node --test copilot/statusline/meter.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -13,11 +13,13 @@ import {
   contextPercentOf,
   dialsOf,
   duration,
+  fitCaption,
   limitDial,
   modelLabelOf,
+  currentQuota,
   render,
 } from './meter.mjs'
-import { readQuotaCache, readState, writeState } from './state.mjs'
+import { QUOTA_CACHE_MAX_AGE_MS, readQuotaCache, readState, writeState } from './state.mjs'
 
 const DAY = 24 * 3600
 const NOW = Date.parse('2026-06-15T12:00:00Z')
@@ -94,7 +96,8 @@ test('limitDial supports percent_remaining, remaining+entitlement, remaining_fra
   assert.equal(prem.percent, 82)
   assert.equal(prem.band, 'amber')
   assert.equal(prem.isWarning, true)
-  assert.match(prem.caption, /^out in /)
+  assert.match(prem.caption, /^resets in 10d · runs out in ~4d 14h$/)
+  assert.equal(prem.short, 'Prem')
 
   // 20 days into 30-day window, 20% used -> on pace, green.
   const chat = limitDial('chat', PAYLOAD.quota_snapshots.chat, NOW)
@@ -111,7 +114,7 @@ test('limitDial supports percent_remaining, remaining+entitlement, remaining_fra
   )
   assert.equal(ahead.band, 'amber')
   assert.equal(ahead.isWarning, true)
-  assert.equal(ahead.caption, 'out in 9d')
+  assert.equal(ahead.caption, 'resets in 27d · runs out in ~9d')
 
   // >= 90% red, 100% limit reached.
   const red = limitDial(
@@ -128,7 +131,7 @@ test('limitDial supports percent_remaining, remaining+entitlement, remaining_fra
   )
   assert.equal(maxed.band, 'red')
   assert.equal(maxed.isWarning, true)
-  assert.equal(maxed.caption, 'limit reached, resets in 2d')
+  assert.equal(maxed.caption, 'limit reached · resets in 2d')
 
   // Early in the window (< 2% elapsed): pace projection suppressed.
   const early = limitDial(
@@ -176,8 +179,13 @@ test('dialsOf sorts buckets and falls back to session cost.total_premium_request
     },
     NOW,
   )
-  assert.equal(plural[0].caption, 'claude-sonnet… · 4 reqs')
-  assert.ok(plural[0].caption.length <= 23)
+  assert.equal(plural[0].caption, 'claude-sonnet-4.5 · 4 reqs')
+  assert.equal(plural[0].note, '4 reqs')
+  // Every layout shows the request count; a narrow one cuts the model's name first.
+  const view = (layout, width) => render(plural, { width, layout, color: false })
+  assert.equal(view('compact', 80), 'Ctx █░░░░ 10% 4 reqs')
+  assert.equal(view('text', 80), 'Ctx 10%, 4 reqs')
+  assert.equal(fitCaption(plural[0], 23), 'claude-sonnet… · 4 reqs')
 })
 
 test('computeDeltas tracks increases, TTL expiry, reset jumps, and drops', () => {
@@ -251,15 +259,15 @@ test('render handles wide, narrow, color, no-color, and empty dials', () => {
   assert.equal(render([]), '')
 
   const dials = dialsOf(PAYLOAD, NOW)
-  const wide = strip(render(dials, { width: 120, color: false })).split('\n')
+  const wide = strip(render(dials, { width: 120, color: false, layout: 'full' })).split('\n')
   assert.equal(wide.length, 2)
-  assert.match(wide[0], /^Context ███░░░░░░░  24% {3}Premium ██████┃██░  82% {3}Chat    ██░░░░┃░░░  20%$/)
+  assert.match(wide[0], /^Context ███░░░░░░░  24% {3}Premium ██████┃██░  82% +Chat    ██░░░░┃░░░  20%$/)
 
-  const narrow = strip(render(dials, { width: 50, color: false })).split('\n')
+  const narrow = strip(render(dials, { width: 50, color: false, layout: 'full' })).split('\n')
   assert.equal(narrow.length, 3)
   for (const line of narrow) assert.ok(line.length <= 50, line)
 
-  assert.match(render(dials, { color: true }), /\x1b\[33;1m 82%/)
+  assert.match(render(dials, { color: true }), /\x1b\[33;1m82%/)
   assert.doesNotMatch(render(dials, { color: false }), /\x1b/)
 })
 
@@ -272,7 +280,8 @@ test('CLI smoke tests: malformed JSON exits 0 empty; valid JSON merges quota cac
     writeFileSync(
       quotaFile,
       JSON.stringify({
-        quota_reset_date_utc: '2026-06-25T12:00:00Z',
+        // Ahead of the real clock: the script ignores a passed reset date.
+        quota_reset_date_utc: new Date(Date.now() + 10 * DAY * 1000).toISOString(),
         quota_snapshots: {
           premium_interactions: { percent_remaining: 40 },
         },
@@ -302,8 +311,12 @@ test('CLI smoke tests: malformed JSON exits 0 empty; valid JSON merges quota cac
     })
     const ok = spawnSync(process.execPath, [SCRIPT], { input: sessionPayload, env, encoding: 'utf8' })
     assert.equal(ok.status, 0)
-    assert.match(ok.stdout, /^Context /)
-    assert.match(ok.stdout, /Premium /)
+    assert.match(ok.stdout, /^Ctx /)
+    assert.match(ok.stdout, /Prem /)
+
+    const full = spawnSync(process.execPath, [SCRIPT, '--layout=full'], { input: sessionPayload, env, encoding: 'utf8' })
+    assert.match(full.stdout, /^Context /)
+    assert.match(full.stdout, /Premium /)
 
     const saved = JSON.parse(readFileSync(stateFile, 'utf8'))
     assert.equal(saved.version, 1)
@@ -376,4 +389,91 @@ test('a failed state write leaves no temp file behind', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a quota cache with a byte-order mark is read', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-copilot-bom-'))
+  try {
+    const quotaFile = join(dir, 'quota.json')
+    writeFileSync(quotaFile, '\uFEFF{"quota":{"chat":{"remaining_fraction":0.9}}}', 'utf8')
+    assert.deepEqual(readQuotaCache(quotaFile), { quota: { chat: { remaining_fraction: 0.9 } } })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a quota cache file older than the age limit is ignored', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentic-usage-copilot-age-'))
+  try {
+    const quotaFile = join(dir, 'quota.json')
+    writeFileSync(quotaFile, '{"quota":{}}', 'utf8')
+    const written = new Date(NOW)
+    utimesSync(quotaFile, written, written)
+    assert.equal(QUOTA_CACHE_MAX_AGE_MS, DAY * 1000)
+    assert.deepEqual(readQuotaCache(quotaFile, NOW + QUOTA_CACHE_MAX_AGE_MS), { quota: {} })
+    assert.equal(readQuotaCache(quotaFile, NOW + QUOTA_CACHE_MAX_AGE_MS + 1), null)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('cached quota past its reset date is dropped', () => {
+  const past = '2026-06-01T00:00:00Z'
+  const future = '2026-07-01T00:00:00Z'
+  const live = { remaining_fraction: 0.5 }
+  const buckets = {
+    chat: live,
+    a: { quota_reset_date_utc: past },
+    b: { quota_reset_date: '2026-06-01' },
+    c: { reset_time: past },
+    d: { reset_time: future },
+  }
+
+  assert.equal(currentQuota(null, NOW), null)
+  assert.equal(currentQuota({ quota_reset_date_utc: past, quota_snapshots: { chat: live } }, NOW), null)
+  assert.equal(currentQuota({ quota_reset_date: '2026-06-01', quota: { chat: live } }, NOW), null)
+
+  const kept = currentQuota({ quota_reset_date_utc: future, quota_snapshots: buckets, quota: buckets }, NOW)
+  assert.deepEqual(Object.keys(kept.quota_snapshots), ['chat', 'd'])
+  assert.deepEqual(Object.keys(kept.quota), ['chat', 'd'])
+  assert.equal(kept.quota_reset_date_utc, future)
+})
+
+test('without window_seconds the window is the calendar month before the reset date', () => {
+  const pace = (reset, now, extra = {}) =>
+    limitDial('chat', { remaining_fraction: 0.99, quota_reset_date_utc: reset, ...extra }, Date.parse(now)).pace
+
+  // February 2026 has 28 days, so 14 days in is halfway.
+  assert.equal(pace('2026-03-01T00:00:00Z', '2026-02-15T00:00:00Z'), 50)
+  // One month before 31 March clamps to 28 February: 31 days.
+  assert.equal(pace('2026-03-31T00:00:00Z', '2026-03-15T12:00:00Z'), 50)
+  // Across the year: 1 December to 1 January is 31 days.
+  assert.equal(pace('2027-01-01T00:00:00Z', '2026-12-16T12:00:00Z'), 50)
+  assert.equal(pace(undefined, '2026-02-15T00:00:00Z', { reset_in_seconds: 15 * DAY }), 50)
+  assert.equal(pace('2026-03-01T00:00:00Z', '2026-02-15T00:00:00Z', { window_seconds: 28 * DAY }), 50)
+
+  const fallback = limitDial('chat', { remaining_fraction: 0.99 }, Date.parse('2026-02-15T00:00:00Z'), '2026-03-01T00:00:00Z')
+  assert.equal(fallback.pace, 50)
+})
+
+test('a limit at exactly 100% shows in every layout at every width', () => {
+  for (const reset of [{ quota_reset_date_utc: '2026-06-25T12:00:00Z' }, {}]) {
+    const full = { remaining_fraction: 0, ...reset }
+    const dials = dialsOf({ ...PAYLOAD, quota_snapshots: { premium_interactions: full, chat: full } }, NOW)
+    for (const layout of ['compact', 'text', 'full', 'grouped']) {
+      for (let width = 30; width <= 140; width++) {
+        const out = render(dials, { width, layout, color: false })
+        const where = `${layout} ${width}: ${out}`
+        assert.ok(out.includes('100%'), where)
+        assert.match(out, layout === 'full' ? /limit reached|full/ : /limit reached/, where)
+        for (const line of out.split('\n')) assert.ok(line.length <= width, where)
+      }
+    }
+  }
+})
+
+test('a payload with no quota draws the context dial and the request count', () => {
+  const { quota_snapshots: _quota, ...payload } = PAYLOAD
+  const dials = dialsOf({ ...payload, cost: { total_premium_requests: 300 } }, NOW)
+  assert.equal(render(dials, { width: 80, color: false }), 'Ctx ██░░░ 24% 300 reqs')
 })

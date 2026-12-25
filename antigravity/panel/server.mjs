@@ -78,7 +78,17 @@ function sendError(id, code, message) {
   sendMessage({ jsonrpc: '2.0', id, error: { code, message } })
 }
 
+/** An object whose `method`, if any, is a string. Batches (arrays) aren't supported. */
+function isRequest(msg) {
+  if (msg === null || typeof msg !== 'object' || Array.isArray(msg)) return false
+  return msg.method === undefined || typeof msg.method === 'string'
+}
+
 async function handleRequest(msg) {
+  if (!isRequest(msg)) {
+    sendError(null, -32600, 'Invalid Request')
+    return
+  }
   const { id, method, params } = msg
   const isNotification = id === undefined || id === null
 

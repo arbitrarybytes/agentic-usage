@@ -6,16 +6,23 @@ import type { EngineInterface, Register, SessionContextUsage, SessionRateLimit }
 
 import type { Reading } from '../types'
 import {
+  DIAL_GAP,
   HEAVY_CONTEXT,
+  SHORT_BAR,
   TURN_TOAST,
   dialsOf,
+  filledCells,
   fiveHour,
+  groupedOf,
   isHeavy,
+  layoutOf,
+  mergeReading,
   modelName,
+  partsOf,
   readingAlerts,
   staleKeys,
 } from './meter'
-import type { Band, Dial } from './meter'
+import type { Band, Dial, Part } from './meter'
 
 // Change a tag when that value's shape changes: an older version's value,
 // which outlives a reload, is then read as the initial one.
@@ -77,7 +84,7 @@ let turnToasted: string | undefined
 /** Toasts once for a main-loop turn that used a large share of the 5-hour limit. */
 async function checkTurn($: EngineInterface) {
   if (turnStart === undefined || turnToasted === turnStart.turnId) return
-  const now = fiveHour(await read($, reading))
+  const now = fiveHour(await read($, reading), await $.clock.now())
   if (now === undefined) return
 
   const spent = now - turnStart.fiveHour
@@ -87,7 +94,10 @@ async function checkTurn($: EngineInterface) {
   }
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  // A change in /config reloads the module, so reading this once is enough.
+  const layout = layoutOf(options.layout)
+
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     const now = await $.clock.now()
@@ -95,7 +105,8 @@ export const register: Register = on => {
 
     await update($, clock, () => now)
     if (usage.context.percent !== undefined || usage.rateLimits.length > 0) {
-      await update($, reading, () => toReading(usage.context, usage.rateLimits))
+      const measured = toReading(usage.context, usage.rateLimits)
+      await update($, reading, previous => mergeReading(previous, measured))
     }
     // Countdowns and pace move with the clock, not only with usage.
     $.clock.every(MINUTE, () => {
@@ -110,17 +121,31 @@ export const register: Register = on => {
     const now = await $.clock.now()
     const latest = toReading(e.context, e.rateLimits)
 
-    await update($, reading, () => latest)
+    // A measurement without figures must not blank the band.
+    await update($, reading, previous => mergeReading(previous, latest))
     await update($, clock, () => now)
-    await raise($, readingAlerts(latest, now), now)
+    const merged = (await read($, reading)) ?? latest
+    await raise($, readingAlerts(merged, now), now)
     await checkTurn($)
 
     return result
   })
 
+  // A /clear empties the context, and no measurement says so until the next
+  // response: drop the stored context figure so the band does not keep it.
+  on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear') {
+      await update($, reading, current =>
+        current === null ? null : { ...current, context: { window: current.context.window } },
+      )
+    }
+
+    return next(e)
+  })
+
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      const percent = fiveHour(await read($, reading))
+      const percent = fiveHour(await read($, reading), await $.clock.now())
       turnStart = percent === undefined ? undefined : { turnId: e.turnId, fiveHour: percent }
     }
 
@@ -141,7 +166,7 @@ export const register: Register = on => {
         [
           {
             key: 'context:heavy',
-            text: `${modelName(model)} is working over ${percent}% of the context: every turn re-reads it. /compact or /clear makes turns cheaper.`,
+            text: `${modelName(model)} re-reads ${percent}% of the context every turn. /compact or /clear makes turns cheaper.`,
           },
         ],
         await $.clock.now(),
@@ -172,22 +197,172 @@ export const register: Register = on => {
 
     if (e.surface === 'terminal') {
       const { Box, Text } = $.ui.resolve(e)
+      const cellsOf = (dial: Dial, cells: number) =>
+        bar(dial, cells).map(cell => (
+          <Text color={cell.color} dimColor={cell.isDim}>
+            {cell.glyph}
+          </Text>
+        ))
+      /** One dial of a one-row layout: label, bar, percent and text. */
+      const small = (dial: Dial, cells: number, parts: Part[]) => (
+        <Box key={dial.id}>
+          <Text>
+            <Text bold>{dial.short}</Text> {cellsOf(dial, cells)} <Text color={THEME[dial.band]} bold>
+              {`${dial.percent}%`}
+            </Text>
+            {parts.map((part, i) => (
+              <Text
+                color={part.isWarning ? THEME[dial.band] : undefined}
+                dimColor={!part.isWarning}
+              >
+                {`${i === 0 ? ' ' : ' · '}${part.text}`}
+              </Text>
+            ))}
+          </Text>
+        </Box>
+      )
+
+      if (layout === 'compact') {
+        return (
+          <Box flexDirection="row" flexWrap="wrap" columnGap={DIAL_GAP}>
+            {dials.map(dial => small(dial, SHORT_BAR, partsOf(dial, layout)))}
+          </Box>
+        )
+      }
+
+      if (layout === 'grouped') {
+        const group = groupedOf(dials, e.props.bodyColumns)
+
+        return (
+          <Box flexDirection="column">
+            {group.context && small(group.context, group.cells, [])}
+            {group.limits.length > 0 && (
+              <Box flexDirection="row" flexWrap="wrap" columnGap={DIAL_GAP}>
+                {group.limits.map(({ dial, parts }) => small(dial, SHORT_BAR, parts))}
+              </Box>
+            )}
+          </Box>
+        )
+      }
+
+      if (layout === 'text') {
+        return (
+          <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+            {dials.map((dial, n) => (
+              <Box key={dial.id}>
+                <Text>
+                  {dial.short}{' '}
+                  <Text color={THEME[dial.band]}>{`${dial.percent}%`}</Text>
+                  {partsOf(dial, layout).map(part => (
+                    <Text
+                      color={part.isWarning ? THEME[dial.band] : undefined}
+                      dimColor={!part.isWarning}
+                    >
+                      {`, ${part.text}`}
+                    </Text>
+                  ))}
+                  {n < dials.length - 1 && <Text dimColor> ·</Text>}
+                </Text>
+              </Box>
+            ))}
+          </Box>
+        )
+      }
 
       return (
         <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
           {dials.map(dial => (
             <Box key={dial.id} flexDirection="column">
               <Text>
-                <Text bold>{dial.label.padEnd(7)}</Text> {bar(dial).map(cell => (
-                  <Text color={cell.color} dimColor={cell.isDim}>
-                    {cell.glyph}
-                  </Text>
-                ))} <Text color={THEME[dial.band]} bold>
+                <Text bold>{dial.label.padEnd(7)}</Text> {cellsOf(dial, 10)} <Text color={THEME[dial.band]} bold>
                   {`${dial.percent}%`.padStart(4)}
                 </Text>
               </Text>
               <Text color={dial.isWarning ? THEME[dial.band] : undefined} dimColor={!dial.isWarning}>
                 {dial.caption || ' '}
+              </Text>
+            </Box>
+          ))}
+        </Box>
+      )
+    }
+
+    if (layout === 'compact' || layout === 'grouped') {
+      const { Box, Text } = $.ui.resolve(e)
+      const track = (dial: Dial, size: { width: number } | { flexGrow: number }) => (
+        <Box {...size} height={0.3} backgroundColor="promptBorder">
+          <Box
+            width={`${Math.min(100, dial.percent)}%`}
+            height={0.3}
+            backgroundColor={HEX[dial.band]}
+          />
+        </Box>
+      )
+      const percent = (dial: Dial) => (
+        <Text color={HEX[dial.band]} weight="semibold">
+          {`${dial.percent}%`}
+        </Text>
+      )
+      const small = (dial: Dial) => (
+        <Box key={dial.id} flexDirection="row" gap="sm" alignItems="center">
+          <Text weight="semibold">{dial.label}</Text>
+          {track(dial, { width: 8 })}
+          {percent(dial)}
+          <Text>
+            {partsOf(dial, layout).map((part, i) => (
+              <Text
+                color={part.isWarning ? HEX[dial.band] : undefined}
+                dimColor={!part.isWarning}
+              >
+                {`${i === 0 ? '' : ' · '}${part.text}`}
+              </Text>
+            ))}
+          </Text>
+        </Box>
+      )
+      const row = (shown: Dial[]) => (
+        <Box flexDirection="row" flexWrap="wrap" gap="xl" alignItems="center">
+          {shown.map(small)}
+        </Box>
+      )
+      const context = dials.find(d => d.id === 'context')
+      const limits = dials.filter(d => d.id !== 'context')
+
+      // With no context or no limits there is nothing to group.
+      if (layout === 'compact' || !context || limits.length === 0) return row(dials)
+
+      // As wide as the limits row, which the context bar then fills.
+      return (
+        <Box flexDirection="column" alignSelf="flex-start">
+          <Box key={context.id} flexDirection="row" gap="sm" alignItems="center">
+            <Text weight="semibold">{context.label}</Text>
+            {track(context, { flexGrow: 1 })}
+            {percent(context)}
+          </Box>
+          {row(limits)}
+        </Box>
+      )
+    }
+
+    if (layout === 'text') {
+      const { Box, Text } = $.ui.resolve(e)
+
+      return (
+        <Box flexDirection="row" flexWrap="wrap" gap="sm">
+          {dials.map((dial, n) => (
+            <Box key={dial.id}>
+              <Text>
+                {dial.short}{' '}
+                <Text color={HEX[dial.band]}>{`${dial.percent}%`}</Text>
+                {partsOf(dial, layout).map(part => (
+                  <Text
+                    color={part.isWarning ? HEX[dial.band] : undefined}
+                    dimColor={!part.isWarning}
+                  >
+                    {`, ${part.text}`}
+                  </Text>
+                ))}
+                {n < dials.length - 1 && <Text dimColor> ·</Text>}
               </Text>
             </Box>
           ))}
@@ -219,12 +394,13 @@ export const register: Register = on => {
 
 type Cell = { glyph: string; color?: 'success' | 'warning' | 'error' | 'text'; isDim?: boolean }
 
-/** A ten-cell text bar, with the pace tick in the cell the clock has reached. */
-function bar(dial: Dial): Cell[] {
-  const filled = Math.min(10, Math.ceil(dial.percent / 10))
-  const tick = dial.pace === undefined ? -1 : Math.min(9, Math.floor(dial.pace / 10))
+/** A text bar of `cells` cells, with the pace tick in the cell the clock has reached. */
+function bar(dial: Dial, cells: number): Cell[] {
+  const step = 100 / cells
+  const filled = filledCells(dial.percent, cells)
+  const tick = dial.pace === undefined ? -1 : Math.min(cells - 1, Math.floor(dial.pace / step))
 
-  return Array.from({ length: 10 }, (_, i): Cell => {
+  return Array.from({ length: cells }, (_, i): Cell => {
     if (i === tick) return { glyph: '┃', color: 'text' }
 
     return i < filled ? { glyph: '█', color: THEME[dial.band] } : { glyph: '░', isDim: true }

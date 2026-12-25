@@ -3,791 +3,456 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agentic Usage — Budget &amp; pace meters for AI coding agents</title>
-  <meta name="description" content="Zero-dependency context window, plan limit, and burn-rate pace meters for Claude Code, Google Antigravity, and GitHub Copilot CLI.">
-  <meta name="color-scheme" content="dark light">
+  <script>
+  (function () {
+    var d = document.documentElement, t = null;
+    d.className += ' js';
+    try { t = window.localStorage.getItem('aum-theme'); } catch (e) {}
+    if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) d.className += ' reduce-motion'; } catch (e) {}
+    var key = 'meter';
+    try {
+      var WINS = ['meter','claude-code','agy','copilot','panel','ref'];
+      var ALIAS = { '': 'meter', synopsis: 'meter', meter: 'meter', rules: 'meter', lab: 'meter', install: 'meter', stage: 'meter',
+        'antigravity-cli': 'agy', 'antigravity-panel': 'panel', 'copilot-cli': 'copilot',
+        files: 'ref', environment: 'ref', tests: 'ref', questions: 'ref', roadmap: 'ref', contributing: 'ref',
+        'why-amber': 'ref', 'only-context': 'ref', 'two-bands': 'ref', network: 'ref', 'agy-context': 'ref', 'copilot-vscode': 'ref' };
+      var h = location.hash.slice(1);
+      try { h = decodeURIComponent(h); } catch (e) {}
+      var winOf = function (x) {
+        if (ALIAS.hasOwnProperty(x)) return ALIAS[x];
+        for (var i = WINS.length - 1; i >= 0; i--) if (x === WINS[i] || x.indexOf(WINS[i] + '-') === 0) return WINS[i];
+        return null;
+      };
+      key = winOf(h) || 'meter';
+    } catch (e) {}
+    d.setAttribute('data-win', key);
+    setTimeout(function () { if (!/wins-ready/.test(d.className)) d.className = d.className.replace(/\bjs\b/, 'no-js-fallback'); }, 4000);
+  })();
+</script>
+
+  <title>Agentic Usage Meter</title>
+  <meta name="description" content="Context, plan-limit and burn-rate meters for Claude Code, the Antigravity CLI and GitHub Copilot CLI. See when each limit resets, and “runs out in ~42m” before your agent hits it.">
+  <link rel="canonical" href="https://arbitrarybytes.github.io/agentic-usage/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#DDE2E9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#272F3C" media="(prefers-color-scheme: dark)">
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Agentic Usage Meter">
+  <meta property="og:title" content="Agentic Usage Meter">
+  <meta property="og:description" content="Context, plan limits and burn rate for your coding agent, in the status line you already read. For Claude Code, the Antigravity CLI and GitHub Copilot CLI.">
+  <meta property="og:url" content="https://arbitrarybytes.github.io/agentic-usage/">
+  <meta property="og:image" content="https://arbitrarybytes.github.io/agentic-usage/images/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A terminal status line: Context 14%, 5-hour limit 82%, resets in 1 hour 50 minutes and runs out in about 42 minutes, Weekly 20% and resets in 5 days. Example figures.">
+  <meta property="og:locale" content="en_GB">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Agentic Usage Meter">
+  <meta name="twitter:description" content="Context, plan limits and burn rate for your coding agent, in the status line you already read.">
+  <meta name="twitter:image" content="https://arbitrarybytes.github.io/agentic-usage/images/og.png">
+  <meta name="twitter:image:alt" content="A terminal status line: Context 14%, 5-hour 82% resets 1h 50m, out ~42m, Weekly 20% resets 5d. Example figures.">
+
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
+  <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://arbitrarybytes.github.io/agentic-usage/#website",
+      "name": "Agentic Usage Meter",
+      "url": "https://arbitrarybytes.github.io/agentic-usage/",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "@id": "https://arbitrarybytes.github.io/agentic-usage/#code",
+      "name": "Agentic Usage Meter",
+      "description": "Usage meters for agentic coding tools: context used, each plan limit used with its reset time, and a warning when the current pace would run out before the reset. For Claude Code, the Antigravity CLI and GitHub Copilot CLI.",
+      "url": "https://arbitrarybytes.github.io/agentic-usage/",
+      "codeRepository": "https://github.com/arbitrarybytes/agentic-usage",
+      "programmingLanguage": [
+        "JavaScript",
+        "TypeScript"
+      ],
+      "runtimePlatform": "Node.js 18 or later",
+      "author": {
+        "@type": "Person",
+        "name": "arbitrarybytes",
+        "url": "https://github.com/arbitrarybytes"
+      },
+      "isPartOf": {
+        "@id": "https://arbitrarybytes.github.io/agentic-usage/#website"
+      }
+    }
+  ]
+}</script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-band" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.25 7a2.25 2.25 0 0 1 4.5 0M8.25 7a2.25 2.25 0 0 1 4.5 0"/><rect x="1.75" y="9.25" width="12.5" height="4.5" rx="1"/><path d="M4 11.5h2.5"/></symbol><symbol id="i-statusline" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M4 5.5 6 7 4 8.5"/><path d="M1.75 10.75h12.5"/><path d="M4 12.25h3M9 12.25h3"/></symbol><symbol id="i-pane" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5"/><path d="M9.75 2.25v11.5"/><path d="M11.5 5.25h1.25M11.5 7.5h1.25M11.5 9.75h1.25"/></symbol><symbol id="i-gauge" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.25 11.75a5.75 5.75 0 0 1 11.5 0"/><path d="m8 11.75 2.75-4.5"/></symbol><symbol id="i-file" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 1.75h5l3 3v9.5H4z"/><path d="M9 1.75v3h3"/><path d="M6 8.25h4M6 10.75h4"/></symbol><symbol id="i-env" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M4.5 6.25h2M4.5 9.75h2M8.5 6.25h3M8.5 9.75h3"/></symbol><symbol id="i-reset" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71"/><path d="M12.25 1.75v3h-3"/></symbol><symbol id="i-delta" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.75 11.5 5.5 7.75l2.5 2.5 6.25-6.5"/><path d="M10.5 3.75h3.75V7.5"/></symbol><symbol id="i-test" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.75h4M6.75 1.75v4.5L2.75 12.6a1.1 1.1 0 0 0 .95 1.65h8.6a1.1 1.1 0 0 0 .95-1.65L9.25 6.25v-4.5"/><path d="M4.5 10h7"/></symbol><symbol id="i-question" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25"/><path d="M6.25 6.25a1.75 1.75 0 1 1 2.6 1.53c-.5.28-.85.67-.85 1.22v.25"/><path d="M8 11.5h.01"/></symbol><symbol id="i-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.25" y="5.25" width="9" height="9" rx="1.5"/><path d="M10.75 5.25v-1.5a1.5 1.5 0 0 0-1.5-1.5h-5.5a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5h1.5"/></symbol><symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8.5 3.25 3.25L13 5"/></symbol><symbol id="i-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.25v1.5M8 13.25v1.5M1.25 8h1.5M13.25 8h1.5M3.23 3.23l1.06 1.06M11.71 11.71l1.06 1.06M3.23 12.77l1.06-1.06M11.71 4.29l1.06-1.06"/></symbol><symbol id="i-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 9.6A5.75 5.75 0 0 1 6.4 2.5a5.75 5.75 0 1 0 7.1 7.1Z"/></symbol><symbol id="i-system" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.75" y="2.25" width="12.5" height="8.75" rx="1.25"/><path d="M5.5 13.75h5M8 11v2.75"/></symbol><symbol id="i-list" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><path d="M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></symbol><symbol id="i-ext" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.25H3.25v9.5h9.5V9.5"/><path d="M9.25 2.25h4.5v4.5M13.5 2.5 7.75 8.25"/></symbol><symbol id="i-warn" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25 14.5 13.75h-13Z"/><path d="M8 6.75v3"/><path d="M8 11.75h.01"/></symbol><symbol id="i-hash" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.75 2.25 4.75 13.75M11.25 2.25l-1 11.5M2.5 5.75h11M2 10.25h11"/></symbol><symbol id="i-search" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.25 3.25"/></symbol><symbol id="i-keys" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.25" y="4" width="13.5" height="8.5" rx="1.25"/><path d="M4 6.75h.01M6.67 6.75h.01M9.33 6.75h.01M12 6.75h.01M5 9.75h6"/></symbol><symbol id="i-turn" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.25 3.25v4.5a2 2 0 0 1-2 2H3.5"/><path d="m6 6.75-2.75 3 2.75 3"/></symbol><symbol id="i-up" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4-4 4 4"/></symbol><symbol id="i-close" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 8 8M12 4l-8 8"/></symbol><symbol id="i-github" viewBox="0 0 16 16" fill="currentColor" stroke="none"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol></defs></svg>
+<a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="#top" aria-label="Agentic Usage home">
-        <svg class="brand-mark" viewBox="0 0 36 22" width="30" height="18" aria-hidden="true">
-          <path class="brand-mark__green" d="M 5 18 A 13 13 0 0 1 11.8 6.8" fill="none" stroke-width="4" stroke-linecap="round"/>
-          <path class="brand-mark__amber" d="M 14.5 5.6 A 13 13 0 0 1 21.5 5.6" fill="none" stroke-width="4" stroke-linecap="round"/>
-          <path class="brand-mark__red" d="M 24.2 6.8 A 13 13 0 0 1 31 18" fill="none" stroke-width="4" stroke-linecap="round"/>
-          <line class="brand-mark__tick" x1="18" y1="2" x2="18" y2="9.5" stroke-width="2" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-name">Agentic Usage</span>
-      </a>
+<header class="topbar">
+  <a class="brand" href="#meter"><svg class="mark" viewBox="4 7 24 17" width="24" height="17" aria-hidden="true" focusable="false"><g fill="none" stroke-width="4"><path d="M6.02 21.3A10 10 0 0 1 10.41 13.71" style="stroke:var(--green-fill)"/><path d="M11.62 13.01A10 10 0 0 1 20.38 13.01" style="stroke:var(--amber-fill)"/><path d="M21.59 13.71A10 10 0 0 1 25.98 21.3" style="stroke:var(--red-fill)"/></g><path d="M17.99 17.41 21.56 9.15" style="stroke:var(--tick)" stroke-width="2.5" stroke-linecap="round"/></svg><span><span class="brand__long">Agentic </span>Usage Meter</span></a>
+  <nav class="winlist" aria-label="Windows">
+    <a href="#meter" data-win-tab="meter" aria-current="page"><span class="winlist__n">0:</span>meter<span class="winlist__flag" aria-hidden="true">*</span></a>
+    <a href="#claude-code" data-win-tab="claude-code"><span class="winlist__n">1:</span><span class="l-long">claude-code</span><span class="l-short">claude</span><span class="winlist__flag" aria-hidden="true"></span></a>
+    <a href="#agy" data-win-tab="agy"><span class="winlist__n">2:</span>agy<span class="winlist__flag" aria-hidden="true"></span></a>
+    <a href="#copilot" data-win-tab="copilot"><span class="winlist__n">3:</span>copilot<span class="winlist__flag" aria-hidden="true"></span></a>
+    <a href="#panel" data-win-tab="panel"><span class="winlist__n">4:</span>panel<span class="winlist__flag" aria-hidden="true"></span></a>
+    <a href="#ref" data-win-tab="ref"><span class="winlist__n">5:</span>ref<span class="winlist__flag" aria-hidden="true"></span></a>
+  </nav>
+  <div class="top__tools">
+    <button class="palbtn needs-js" type="button" aria-haspopup="dialog" aria-controls="palette"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg><span class="palbtn__text">Go to…</span><kbd class="hint" data-mod>Ctrl K</kbd><span class="sr-only palbtn__sr">Go to anything</span></button>
+    <a class="gh" href="https://github.com/arbitrarybytes/agentic-usage" aria-label="Source on GitHub"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg><span class="gh__text">Source</span></a>
+    <fieldset class="theme" title="Theme (t cycles)">
+      <legend class="sr-only">Theme</legend>
+      <label class="theme__opt"><input type="radio" name="theme" value="light"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><span class="theme__text">Light</span></label>
+      <label class="theme__opt"><input type="radio" name="theme" value="dark"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-moon"/></svg><span class="theme__text">Dark</span></label>
+      <label class="theme__opt" title="Follow system setting"><input type="radio" name="theme" value="system" checked><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-system"/></svg><span class="theme__text">System</span></label>
+    </fieldset>
+  </div>
+</header>
 
-      <nav class="site-nav" id="site-nav" aria-label="Primary">
-        <a href="#purpose">Purpose</a>
-        <a href="#features">Features</a>
-        <a href="#tools">Tools</a>
-        <a href="#get-started">Get Started</a>
-        <a href="#preview">Preview</a>
-      </nav>
-
-      <div class="header-actions">
-        <a class="icon-btn" href="https://github.com/arbitrarybytes/agentic-usage" target="_blank" rel="noopener noreferrer" aria-label="View repository on GitHub">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>
-          </svg>
-        </a>
-        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle colour theme" aria-pressed="false">
-          <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
-          </svg>
-          <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
-          </svg>
-        </button>
-        <button class="icon-btn nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="site-nav">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 7h16M4 12h16M4 17h16"/>
-          </svg>
-        </button>
+<main id="main">
+<section class="win" id="meter" data-win="meter" aria-labelledby="meter-h"><div class="win__in">
+<div class="hero">
+  <div class="hero__l">
+    <h1 id="meter-h" tabindex="-1">Agentic Usage Meter</h1>
+    <p class="lede">Context, plan limits and pace for your coding agent, drawn inside the tool you already use. Each limit shows when its window resets. When your pace would run out first, the caption adds an estimate: <code>runs out in ~42m</code>.</p>
+    <p class="lede2">The same rules in Claude Code, the Antigravity CLI and GitHub Copilot CLI, so a reading means the same thing in each.</p>
+  </div>
+  <div class="hero__r">
+    <div class="install" id="install">
+      <fieldset class="seg seg--tools">
+        <legend>install for</legend>
+        <label><input type="radio" name="tool" value="claude-code" checked><span>claude-code</span></label>
+        <label><input type="radio" name="tool" value="agy"><span>agy</span></label>
+        <label><input type="radio" name="tool" value="copilot"><span>copilot</span></label>
+        <label><input type="radio" name="tool" value="panel"><span>panel</span></label>
+      </fieldset>
+      <div class="install__panels">
+        <div class="install__panel" data-tool="claude-code"><h3 class="install__name">claude-code</h3><div class="codeblk"><div class="cmd" role="group" aria-label="install command for claude-code"><pre class="cmd__pre" id="hero-cmd-claude-code"><code><span class="prompt" aria-hidden="true">$ </span>claude plugin install usage-meter --marketplace arbitrarybytes/agentic-usage</code></pre><button class="copy needs-js" type="button" data-copy="hero-cmd-claude-code" aria-label="Copy install command for claude-code"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div><p class="install__ctx">Answer <code>y</code> to add the marketplace, then press Enter for the user scope. In a Claude Code session, type <code>/plugin install usage-meter --marketplace arbitrarybytes/agentic-usage</code> instead.</p><p class="install__more"><a href="#claude-code-install">Full steps in 1:claude-code</a></p></div>
+        <div class="install__panel" data-tool="agy"><h3 class="install__name">agy</h3><div class="codeblk"><div class="cmd" role="group" aria-label="install command for agy"><pre class="cmd__pre" id="hero-cmd-agy"><code>node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs</code></pre><button class="copy needs-js" type="button" data-copy="hero-cmd-agy" aria-label="Copy install command for agy"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div><p class="install__ctx">Set this as the <code>statusLine</code> command in <code>~/.gemini/antigravity-cli/settings.json</code> after cloning the repository. Needs Node.js 18 or later.</p><p class="install__more"><a href="#agy-install">Full steps in 2:agy</a></p></div>
+        <div class="install__panel" data-tool="copilot"><h3 class="install__name">copilot</h3><div class="codeblk"><div class="cmd" role="group" aria-label="install command for copilot"><pre class="cmd__pre" id="hero-cmd-copilot"><code>node /absolute/path/to/agentic-usage/copilot/statusline/statusline.mjs</code></pre><button class="copy needs-js" type="button" data-copy="hero-cmd-copilot" aria-label="Copy install command for copilot"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div><p class="install__ctx">Set this as the <code>statusLine</code> command in <code>~/.copilot/config.json</code> with <code>"experimental": true</code>, after cloning. Experimental.</p><p class="install__more"><a href="#copilot-install">Full steps in 3:copilot</a></p></div>
+        <div class="install__panel" data-tool="panel"><h3 class="install__name">panel</h3><div class="codeblk"><div class="cmd" role="group" aria-label="install command for panel"><pre class="cmd__pre" id="hero-cmd-panel"><code>node /absolute/path/to/agentic-usage/antigravity/panel/server.mjs</code></pre><button class="copy needs-js" type="button" data-copy="hero-cmd-panel" aria-label="Copy install command for panel"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div><p class="install__ctx">Add this as an MCP server in Antigravity, keeping the repository layout intact. A prototype.</p><p class="install__more"><a href="#panel-install">Full steps in 4:panel</a></p></div>
       </div>
     </div>
-  </header>
+  </div>
+</div>
 
-  <main id="main">
-    <section class="hero" id="top">
-      <div class="container hero-layout">
-        <div class="hero-copy">
-          <p class="eyebrow">
-            <span class="eyebrow-dot" aria-hidden="true"></span>
-            Zero-dependency meters · Claude Code · Copilot CLI · Antigravity
-          </p>
-          <h1 class="hero-title">See your agent budget before a run burns through it.</h1>
-          <p class="hero-subtitle">
-            Compact, always-visible meters for context window usage, plan limits, reset countdowns, and burn-rate pace warnings—rendered natively inside the coding agents you already use.
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn--primary" href="#get-started">
-              Get Started
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12h14m-6-6 6 6-6 6"/>
-              </svg>
-            </a>
-            <a class="btn btn--secondary" href="https://github.com/arbitrarybytes/agentic-usage" target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>
-              </svg>
-              View on GitHub
-            </a>
-          </div>
-          <p class="hero-meta">Example figures shown · Zero telemetry · MIT open source</p>
+<p class="stage__intro">One reading, drawn by all four meters. Example figures: change them in the <a href="#lab">pace lab</a><span class="kbd-only">, or press <kbd class="hint">r</kbd> to run a turn</span>. Claude Code and the two status lines have four layouts. <code>compact</code> is the default. The panel has one.</p>
+<fieldset class="seg seg--layout needs-js"><legend>layout</legend><label><input type="radio" name="layout-meter" value="compact" data-layout-switch checked><span>compact</span></label><label><input type="radio" name="layout-meter" value="text" data-layout-switch><span>text</span></label><label><input type="radio" name="layout-meter" value="full" data-layout-switch><span>full</span></label><label><input type="radio" name="layout-meter" value="grouped" data-layout-switch><span>grouped</span></label></fieldset>
+
+<div class="stage" id="stage">
+  <section class="pane pane--s" aria-labelledby="stage-a-h">
+    <div class="pane__title"><a class="pane__name" id="stage-a-h" href="#claude-code">1:claude-code</a><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">band above the prompt box</span><span class="chip chip--available">available</span></div>
+    <div class="surface surface--band" data-surface="claude-code" data-kind="band"><div class="band" aria-hidden="true" data-layout="compact"><div class="bdial"><b>Context</b><span class="lvl" data-band="green"><span style="width:14%"></span></span><b><span class="g">14%</span></b></div><div class="bdial"><b>5-hour</b><span class="lvl" data-band="amber"><span style="width:82%"></span></span><b><span class="a">82%</span></b><span><span class="dim">resets in 1h 49m</span><span class="a"> · runs out in ~42m</span></span></div><div class="bdial"><b>Weekly</b><span class="lvl" data-band="green"><span style="width:20%"></span></span><b><span class="g">20%</span></b><span><span class="dim">resets in 5d</span></span></div></div><div class="promptbox" aria-hidden="true">the prompt box</div><div class="toasts" aria-hidden="true"><p class="toasts__label">toasts</p><ul class="toasts__list"><li class="toast">That turn used 3% of the 5-hour limit.</li><li class="toast">5-hour limit 82% used. Resets in 1h 49m.</li></ul></div><p class="sr-only surf-sr">Claude Code band, example figures. Context 14%. 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes. Weekly limit 20% used, resets in 5 days. Toasts: That turn used 3% of the 5-hour limit. 5-hour limit 82% used. Resets in 1h 49m.</p></div>
+  </section>
+  <section class="pane pane--s" aria-labelledby="stage-b-h">
+    <div class="pane__title"><a class="pane__name" id="stage-b-h" href="#agy">2:agy</a><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">Antigravity CLI status line</span><span class="chip chip--available">available</span></div>
+    <div class="surface surface--text" data-surface="agy" data-kind="text"><div class="screen" aria-hidden="true"><div class="layout layout--wide"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b>   <b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 1h 49m</span><span class="dim"> · </span><span class="a">out ~42m</span></span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 5d</span></span></div><div class="layout layout--narrow"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b></span><span class="row"><b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 1h 49m</span><span class="dim"> · </span><span class="a">out ~4</span>…</span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 5d</span></span></div></div><p class="readout" aria-hidden="true">compact layout: one row when the text fits, else more rows.</p><p class="sr-only surf-sr">agy status line, example figures. Context 14%. 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes, up 3 points last turn. Weekly limit 20% used, resets in 5 days.</p></div>
+  </section>
+  <section class="pane pane--s" aria-labelledby="stage-c-h">
+    <div class="pane__title"><a class="pane__name" id="stage-c-h" href="#copilot">3:copilot</a><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">GitHub Copilot CLI status line</span><span class="chip chip--experimental">experimental</span></div>
+    <div class="surface surface--text" data-surface="copilot" data-kind="text"><div class="screen" aria-hidden="true"><div class="layout layout--wide"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b>   <b>Prem</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 10d 21h</span><span class="dim"> · </span><span class="a">out ~4d 4h</span></span><span class="row"><b>Chat</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 22d</span></span></div><div class="layout layout--narrow"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b></span><span class="row"><b>Prem</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 10d 21h</span><span class="dim"> · </span><span class="a">out</span>…</span><span class="row"><b>Chat</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 22d</span></span></div></div><p class="readout" aria-hidden="true">compact layout: one row when the text fits, else more rows.</p><p class="sr-only surf-sr">GitHub Copilot CLI status line, example figures. Context 14%. Premium limit 82% used, resets in 10 days 21 hours, runs out in about 4 days 4 hours, up 3 points last turn. Chat limit 20% used, resets in 22 days.</p></div>
+  </section>
+  <section class="pane pane--s" aria-labelledby="stage-d-h">
+    <div class="pane__title"><a class="pane__name" id="stage-d-h" href="#panel">4:panel</a><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">Antigravity IDE side pane</span><span class="chip chip--prototype">prototype</span></div>
+    <div class="surface surface--panel" data-surface="panel" data-kind="panel"><div class="panel" aria-hidden="true"><div class="panel__head"><span class="panel__title">Usage Meter</span><span class="panel__badge">example</span></div><p class="palert" data-band="amber">5-hour at 82% — resets in 1h 49m · runs out in ~42m (+3%)</p><div class="pcards"><div class="pcard"><svg class="gauge" viewBox="0 0 200 116" width="88" height="51" aria-hidden="true" focusable="false"><path d="M8.02 102.07 A92 92 0 0 1 11.93 77.41 L36.82 84.92 A66 66 0 0 0 34.01 102.62 Z" class="gauge__seg gauge__seg--green"/><path d="M13.12 73.74 A92 92 0 0 1 24.45 51.49 L45.80 66.33 A66 66 0 0 0 37.67 82.29 Z" class="gauge__seg gauge__seg--green"/><path d="M26.72 48.38 A92 92 0 0 1 44.38 30.72 L60.10 51.43 A66 66 0 0 0 47.43 64.10 Z" class="gauge__seg gauge__seg--empty"/><path d="M47.49 28.45 A92 92 0 0 1 69.74 17.12 L78.29 41.67 A66 66 0 0 0 62.33 49.80 Z" class="gauge__seg gauge__seg--empty"/><path d="M73.41 15.93 A92 92 0 0 1 98.07 12.02 L98.62 38.01 A66 66 0 0 0 80.92 40.82 Z" class="gauge__seg gauge__seg--empty"/><path d="M101.93 12.02 A92 92 0 0 1 126.59 15.93 L119.08 40.82 A66 66 0 0 0 101.38 38.01 Z" class="gauge__seg gauge__seg--empty"/><path d="M130.26 17.12 A92 92 0 0 1 152.51 28.45 L137.67 49.80 A66 66 0 0 0 121.71 41.67 Z" class="gauge__seg gauge__seg--empty"/><path d="M155.62 30.72 A92 92 0 0 1 173.28 48.38 L152.57 64.10 A66 66 0 0 0 139.90 51.43 Z" class="gauge__seg gauge__seg--empty"/><path d="M175.55 51.49 A92 92 0 0 1 186.88 73.74 L162.33 82.29 A66 66 0 0 0 154.20 66.33 Z" class="gauge__seg gauge__seg--empty"/><path d="M188.07 77.41 A92 92 0 0 1 191.98 102.07 L165.99 102.62 A66 66 0 0 0 163.18 84.92 Z" class="gauge__seg gauge__seg--empty"/><text x="100" y="100" text-anchor="middle" class="gauge__pct gauge__pct--green">14<tspan class="gauge__unit">%</tspan></text></svg><p class="pcard__label">Context</p><p class="pcard__cap">Gemini 4 Argon (Medium)</p></div><div class="pcard"><svg class="gauge" viewBox="0 0 200 116" width="88" height="51" aria-hidden="true" focusable="false"><path d="M8.02 102.07 A92 92 0 0 1 11.93 77.41 L36.82 84.92 A66 66 0 0 0 34.01 102.62 Z" class="gauge__seg gauge__seg--amber"/><path d="M13.12 73.74 A92 92 0 0 1 24.45 51.49 L45.80 66.33 A66 66 0 0 0 37.67 82.29 Z" class="gauge__seg gauge__seg--amber"/><path d="M26.72 48.38 A92 92 0 0 1 44.38 30.72 L60.10 51.43 A66 66 0 0 0 47.43 64.10 Z" class="gauge__seg gauge__seg--amber"/><path d="M47.49 28.45 A92 92 0 0 1 69.74 17.12 L78.29 41.67 A66 66 0 0 0 62.33 49.80 Z" class="gauge__seg gauge__seg--amber"/><path d="M73.41 15.93 A92 92 0 0 1 98.07 12.02 L98.62 38.01 A66 66 0 0 0 80.92 40.82 Z" class="gauge__seg gauge__seg--amber"/><path d="M101.93 12.02 A92 92 0 0 1 126.59 15.93 L119.08 40.82 A66 66 0 0 0 101.38 38.01 Z" class="gauge__seg gauge__seg--amber"/><path d="M130.26 17.12 A92 92 0 0 1 152.51 28.45 L137.67 49.80 A66 66 0 0 0 121.71 41.67 Z" class="gauge__seg gauge__seg--amber"/><path d="M155.62 30.72 A92 92 0 0 1 173.28 48.38 L152.57 64.10 A66 66 0 0 0 139.90 51.43 Z" class="gauge__seg gauge__seg--amber"/><path d="M175.55 51.49 A92 92 0 0 1 186.88 73.74 L162.33 82.29 A66 66 0 0 0 154.20 66.33 Z" class="gauge__seg gauge__seg--amber"/><path d="M188.07 77.41 A92 92 0 0 1 191.98 102.07 L165.99 102.62 A66 66 0 0 0 163.18 84.92 Z" class="gauge__seg gauge__seg--empty"/><line class="gauge__halo" x1="124.14" y1="51.26" x2="141.63" y2="13.08"/><line class="gauge__tick" x1="124.14" y1="51.26" x2="141.63" y2="13.08"/><text x="100" y="100" text-anchor="middle" class="gauge__pct gauge__pct--amber">82<tspan class="gauge__unit">%</tspan></text></svg><p class="pcard__label">5-hour</p><p class="pcard__cap is-amber">resets in 1h 49m · runs out in ~42m <span class="delta">(+3%)</span></p></div><div class="pcard"><svg class="gauge" viewBox="0 0 200 116" width="88" height="51" aria-hidden="true" focusable="false"><path d="M8.02 102.07 A92 92 0 0 1 11.93 77.41 L36.82 84.92 A66 66 0 0 0 34.01 102.62 Z" class="gauge__seg gauge__seg--green"/><path d="M13.12 73.74 A92 92 0 0 1 24.45 51.49 L45.80 66.33 A66 66 0 0 0 37.67 82.29 Z" class="gauge__seg gauge__seg--green"/><path d="M26.72 48.38 A92 92 0 0 1 44.38 30.72 L60.10 51.43 A66 66 0 0 0 47.43 64.10 Z" class="gauge__seg gauge__seg--empty"/><path d="M47.49 28.45 A92 92 0 0 1 69.74 17.12 L78.29 41.67 A66 66 0 0 0 62.33 49.80 Z" class="gauge__seg gauge__seg--empty"/><path d="M73.41 15.93 A92 92 0 0 1 98.07 12.02 L98.62 38.01 A66 66 0 0 0 80.92 40.82 Z" class="gauge__seg gauge__seg--empty"/><path d="M101.93 12.02 A92 92 0 0 1 126.59 15.93 L119.08 40.82 A66 66 0 0 0 101.38 38.01 Z" class="gauge__seg gauge__seg--empty"/><path d="M130.26 17.12 A92 92 0 0 1 152.51 28.45 L137.67 49.80 A66 66 0 0 0 121.71 41.67 Z" class="gauge__seg gauge__seg--empty"/><path d="M155.62 30.72 A92 92 0 0 1 173.28 48.38 L152.57 64.10 A66 66 0 0 0 139.90 51.43 Z" class="gauge__seg gauge__seg--empty"/><path d="M175.55 51.49 A92 92 0 0 1 186.88 73.74 L162.33 82.29 A66 66 0 0 0 154.20 66.33 Z" class="gauge__seg gauge__seg--empty"/><path d="M188.07 77.41 A92 92 0 0 1 191.98 102.07 L165.99 102.62 A66 66 0 0 0 163.18 84.92 Z" class="gauge__seg gauge__seg--empty"/><line class="gauge__halo" x1="63.84" y1="58.65" x2="37.65" y2="25.82"/><line class="gauge__tick" x1="63.84" y1="58.65" x2="37.65" y2="25.82"/><text x="100" y="100" text-anchor="middle" class="gauge__pct gauge__pct--green">20<tspan class="gauge__unit">%</tspan></text></svg><p class="pcard__label">Weekly</p><p class="pcard__cap">resets in 5d</p></div></div><div class="panel__foot"><span>read just now</span><span>auto-refresh 30s</span></div></div><p class="sr-only surf-sr">Antigravity side pane, example figures. Context 14%, Gemini 4 Argon (Medium). 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes, up 3 points last turn. Weekly limit 20% used, resets in 5 days.</p></div>
+  </section>
+
+  <section class="pane pane--lab" id="lab" aria-labelledby="lab-h">
+    <div class="pane__title"><span class="pane__name">lab</span><span class="pane__rule" aria-hidden="true"></span><h2 class="pane__mid" id="lab-h">pace lab</h2><span class="pane__rule pane__rule--short" aria-hidden="true"></span><span class="pane__meta">example figures</span></div>
+    <div class="lab">
+      <form class="controls" id="sim" aria-label="Pace lab" onsubmit="return false">
+        <fieldset class="seg seg--win">
+          <legend>limit</legend>
+          <label><input type="radio" name="win" value="5h" checked><span>5-hour</span></label>
+          <label><input type="radio" name="win" value="week"><span>Weekly</span></label>
+        </fieldset>
+        <p class="controls__note">On Copilot these are Premium and Chat, 30-day windows.</p>
+        <div class="ctl"><label for="sim-used">used</label><input id="sim-used" type="range" min="0" max="100" step="0.5" value="82" style="--p:82%;--track:var(--amber-fill)"><output id="sim-used-out" for="sim-used">82%</output></div>
+        <div class="ctl"><label for="sim-elapsed">time in</label><input id="sim-elapsed" type="range" min="0" max="299" step="1" value="191" style="--p:63.9%"><output id="sim-elapsed-out" for="sim-elapsed">3h 11m of 5h</output></div>
+        <div class="ctl"><label for="sim-turn">last turn</label><input id="sim-turn" type="range" min="0" max="10" step="0.5" value="3" style="--p:30%"><output id="sim-turn-out" for="sim-turn">+3%</output></div>
+        <div class="controls__btns">
+          <button class="btn btn--primary" id="sim-run" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-turn"/></svg><span>Run a turn</span><kbd class="hint">r</kbd></button>
+          <button class="btn" id="sim-reset" type="button">Reset</button>
         </div>
-
-        <div class="showcase-card" aria-label="Interactive usage meter preview">
-          <div class="showcase-head">
-            <div class="showcase-title-wrap">
-              <span class="showcase-dot" aria-hidden="true"></span>
-              <span class="showcase-title">Live Meter Preview</span>
-            </div>
-            <span class="showcase-badge" id="preset-source">example · ui band</span>
-          </div>
-
-          <div class="preset-switcher" role="tablist" aria-label="Tool preview presets">
-            <button class="preset-btn is-active" id="preset-tab-claude" type="button" role="tab" aria-selected="true" aria-controls="preset-panel" data-preset="claude">Claude Code</button>
-            <button class="preset-btn" id="preset-tab-agy" type="button" role="tab" aria-selected="false" aria-controls="preset-panel" data-preset="agy">Antigravity CLI</button>
-            <button class="preset-btn" id="preset-tab-copilot" type="button" role="tab" aria-selected="false" aria-controls="preset-panel" data-preset="copilot">GitHub Copilot CLI</button>
-          </div>
-
-          <div class="showcase-panel" id="preset-panel" role="tabpanel" aria-labelledby="preset-tab-claude">
-            <div class="alert-strip" id="preset-alert" role="status" aria-live="polite"></div>
-
-            <div class="gauges-grid" id="hero-gauges"></div>
-
-            <div class="terminal-preview" aria-label="Status line text bar preview">
-              <div class="terminal-preview__bar">
-                <span class="terminal-dot" aria-hidden="true"></span>
-                <span class="terminal-dot" aria-hidden="true"></span>
-                <span class="terminal-dot" aria-hidden="true"></span>
-                <span class="terminal-preview__label" id="terminal-label">status line · example output</span>
-              </div>
-              <pre class="terminal-preview__pre" id="terminal-bars"></pre>
-            </div>
-          </div>
-        </div>
+      </form>
+      <div class="presets">
+        <h3 class="presets__h">presets</h3>
+        <button class="preset needs-js" type="button" data-preset="fresh" aria-pressed="false"><span class="preset__n">fresh window</span><span class="preset__d">2% used, 4 minutes in: too early to project, resets in 4h 56m</span></button>
+        <button class="preset needs-js" type="button" data-preset="onpace" aria-pressed="false"><span class="preset__n">on pace</span><span class="preset__d">40% used 2 hours in: green, resets in 3h</span></button>
+        <button class="preset needs-js" type="button" data-preset="heavy" aria-pressed="true"><span class="preset__n">heavy turn</span><span class="preset__d">82% used, +3% last turn: resets in 1h 49m, runs out in ~42m</span></button>
+        <button class="preset needs-js" type="button" data-preset="sprint" aria-pressed="false"><span class="preset__n">weekly sprint</span><span class="preset__d">12% of the week in 2 hours: amber, 11 points ahead of pace</span></button>
+        <button class="preset needs-js" type="button" data-preset="near" aria-pressed="false"><span class="preset__n">near the limit</span><span class="preset__d">93% used: red, runs out in ~19m</span></button>
+        <button class="preset needs-js" type="button" data-preset="limit" aria-pressed="false"><span class="preset__n">limit reached</span><span class="preset__d">100% used: red, limit reached · resets in 30m</span></button>
       </div>
-    </section>
-
-    <section class="section" id="purpose">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">Purpose</p>
-          <h2 class="section-title">Why Agentic Usage?</h2>
-          <p class="section-desc">Long agentic runs fail abruptly when you only discover a quota ceiling after a tool call is blocked. These meters move the warning into view while you can still steer.</p>
-        </div>
-
-        <div class="cards-grid cards-grid--3">
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Avoid silent mid-task lockouts</h3>
-            <p class="card-body">Spot an approaching 5-hour or weekly cap above your prompt box or in your status line—before a multi-file refactor stalls halfway through.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="4" width="7" height="7" rx="1.5"/>
-                <rect x="14" y="4" width="7" height="7" rx="1.5"/>
-                <rect x="3" y="14" width="7" height="6" rx="1.5"/>
-                <rect x="14" y="14" width="7" height="6" rx="1.5"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Read every tool the same way</h3>
-            <p class="card-body">One shared visual grammar—three dials, identical thresholds, and consistent captions—so switching between Claude Code, Antigravity, and Copilot feels effortless.</p>
-          </article>
-
-          <article class="card">
-            <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 17l6-6 4 4 8-8"/>
-                <path d="M14 7h7v7"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Know your burn rate, not just totals</h3>
-            <p class="card-body">A grey pace tick shows how far through the reset window you are. Segments past the tick warn when your current tempo will run dry early.</p>
-          </article>
-        </div>
+      <div class="trace">
+        <h3 class="trace__h" id="sim-trace-h">arithmetic, 5-hour window</h3>
+        <p class="trace__nojs">The lab needs JavaScript. This is the arithmetic for the example reading.</p>
+        <pre class="trace__pre" id="sim-trace"><span class="tl">window    5h: 3h 11m in, 1h 49m left</span><span class="tl">pace      3h 11m ÷ 5h = 64%</span><span class="tl">used      82%, 18 points ahead of pace</span><span class="tl">run-out   (100 − 82) × 3h 11m ÷ 82 = 42m</span><span class="tl">          42m &lt; 1h 49m, so the caption adds "runs out in ~42m"</span><span class="tl">delta     +3% last turn, shown as (+3%)</span><span class="tl">band      <span class="a">amber</span>: 70% or more</span></pre>
+        <p class="trace__note" id="sim-trace-note">Deltas appear after a jump of 0.5 points or more and stay 5 minutes. No projection in the first 2% of a window: too little to go on. Context and the other limit are fixed example figures.</p>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="section section--subtle" id="features">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">Shared Spec</p>
-          <h2 class="section-title">One meter contract across every agent</h2>
-          <p class="section-desc">Every meter in this repository reports the same core signals and colour bands, whether rendered as SVG arc gauges or compact text bars.</p>
-        </div>
-
-        <div class="cards-grid cards-grid--4">
-          <article class="card card--compact">
-            <div class="card-icon card-icon--green" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9"/>
-                <path d="M12 7v5l3 2"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Context Window %</h3>
-            <p class="card-body">Tracks how full the active context window is as a percentage—helping you compact or split sessions before quality drifts.</p>
-          </article>
-
-          <article class="card card--compact">
-            <div class="card-icon card-icon--blue" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12a9 9 0 1 1-3-6.7L21 8"/>
-                <path d="M21 3v5h-5"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Plan Limits &amp; Resets</h3>
-            <p class="card-body">Displays each subscription bucket (5-hour, weekly, or monthly premium requests) alongside the exact time until reset.</p>
-          </article>
-
-          <article class="card card--compact">
-            <div class="card-icon card-icon--amber" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3a9 9 0 0 1 9 9"/>
-                <path d="M3 12a9 9 0 0 1 9-9"/>
-                <path d="M12 12l4-4"/>
-                <circle cx="12" cy="12" r="1.5"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Burn-Rate Pace Warning</h3>
-            <p class="card-body">Projects when a limit will hit 100% at your current pace and swaps the caption to <code>out in …</code> before you run out.</p>
-          </article>
-
-          <article class="card card--compact">
-            <div class="card-icon card-icon--red" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
-              </svg>
-            </div>
-            <h3 class="card-title">Delta Tracking &amp; Alerts</h3>
-            <p class="card-body">Highlights sharp single-turn spikes (like <code>+3%</code>). Hosts that support notifications also toast on heavy-model or 80%/90% crossings.</p>
-          </article>
-        </div>
-
-        <div class="scale-card">
-          <div class="scale-card__head">
-            <h3 class="scale-card__title">Colour Bands &amp; Pace Tick</h3>
-            <span class="scale-card__sub">Identical thresholds in SVG gauges, UI bands, and ANSI status lines</span>
-          </div>
-
-          <div class="scale-bar" role="img" aria-label="Colour bands scale: green below 70 percent, amber from 70 percent or 10 points ahead of pace, red from 90 percent">
-            <div class="scale-seg scale-seg--green">
-              <span class="scale-seg__label">Green</span>
-              <span class="scale-seg__range">&lt; 70%</span>
-            </div>
-            <div class="scale-seg scale-seg--amber">
-              <span class="scale-seg__label">Amber</span>
-              <span class="scale-seg__range">70–89% or +10 pts pace</span>
-            </div>
-            <div class="scale-seg scale-seg--red">
-              <span class="scale-seg__label">Red</span>
-              <span class="scale-seg__range">≥ 90%</span>
-            </div>
-            <div class="scale-pace-marker" aria-hidden="true">
-              <span class="scale-pace-marker__line"></span>
-              <span class="scale-pace-marker__tag">Pace tick (#6B7280)</span>
-            </div>
-          </div>
-
-          <div class="scale-legend">
-            <div class="legend-item">
-              <span class="swatch swatch--green" aria-hidden="true"></span>
-              <span><strong>Green (#2E9E6A):</strong> Comfortable headroom—example: <code>Weekly 20% · resets in 5d</code></span>
-            </div>
-            <div class="legend-item">
-              <span class="swatch swatch--amber" aria-hidden="true"></span>
-              <span><strong>Amber (#D99A2B):</strong> ≥ 70% used, ≥ 10 pts ahead of pace, or out before reset—example: <code>5-hour 82% · out in 42m (+3%)</code></span>
-            </div>
-            <div class="legend-item">
-              <span class="swatch swatch--red" aria-hidden="true"></span>
-              <span><strong>Red (#E0544B):</strong> ≥ 90% used—pause heavy models or wrap up before lockout—example: <code>Monthly 92% · out in 18m</code></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="tools">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">Compatibility</p>
-          <h2 class="section-title">Supported tools matrix</h2>
-          <p class="section-desc">Each tool lives in its own top-level folder with zero cross-tool runtime dependencies and honest capability notes.</p>
-        </div>
-
-        <div class="tools-grid">
-          <article class="tool-card">
-            <div class="tool-card__top">
-              <div class="tool-card__identity">
-                <span class="tool-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="16" rx="2"/>
-                    <path d="m7 9 3 3-3 3m5 0h5"/>
-                  </svg>
-                </span>
-                <h3 class="tool-card__name">Claude Code</h3>
-              </div>
-              <span class="status-badge status-badge--available">Available</span>
-            </div>
-            <p class="tool-card__surface">VS Code extension &amp; CLI</p>
-            <p class="tool-card__desc">Graphical 3-dial band above the prompt box (plus toasts on heavy-model &amp; threshold crossings) in VS Code, and two rows of text bars in the terminal.</p>
-            <div class="tool-card__foot">
-              <code class="path-pill">claude-code/usage-meter/</code>
-              <a class="tool-link" href="#get-started" data-tab-jump="claude">Setup →</a>
-            </div>
-          </article>
-
-          <article class="tool-card">
-            <div class="tool-card__top">
-              <div class="tool-card__identity">
-                <span class="tool-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m4 17 6-6-6-6m8 14h8"/>
-                  </svg>
-                </span>
-                <h3 class="tool-card__name">GitHub Copilot CLI</h3>
-              </div>
-              <span class="status-badge status-badge--experimental">Available · Experimental</span>
-            </div>
-            <p class="tool-card__surface">Terminal status line</p>
-            <p class="tool-card__desc">Shows context used and optional cached monthly premium request quota using Copilot CLI's experimental status line integration.</p>
-            <div class="tool-card__foot">
-              <code class="path-pill">experimental: true</code>
-              <a class="tool-link" href="#get-started" data-tab-jump="copilot">Setup →</a>
-            </div>
-          </article>
-
-          <article class="tool-card">
-            <div class="tool-card__top">
-              <div class="tool-card__identity">
-                <span class="tool-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="4 17 10 11 4 5"/>
-                    <line x1="12" y1="19" x2="20" y2="19"/>
-                  </svg>
-                </span>
-                <h3 class="tool-card__name">Google Antigravity CLI</h3>
-              </div>
-              <span class="status-badge status-badge--available">Available</span>
-            </div>
-            <p class="tool-card__surface">agy status line · Node 18+</p>
-            <p class="tool-card__desc">Zero-dependency Node script rendering Context, 5-hour, and Weekly dials with ANSI colour bands and responsive single-row wrapping.</p>
-            <div class="tool-card__foot">
-              <code class="path-pill">antigravity/statusline/</code>
-              <a class="tool-link" href="#get-started" data-tab-jump="agy">Setup →</a>
-            </div>
-          </article>
-
-          <article class="tool-card">
-            <div class="tool-card__top">
-              <div class="tool-card__identity">
-                <span class="tool-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2"/>
-                    <path d="M15 3v18"/>
-                  </svg>
-                </span>
-                <h3 class="tool-card__name">Google Antigravity IDE</h3>
-              </div>
-              <span class="status-badge status-badge--prototype">Prototype</span>
-            </div>
-            <p class="tool-card__surface">aux_pane MCP App</p>
-            <p class="tool-card__desc">Zero-dependency stdio MCP server that renders the 10-segment SVG arc gauges inside Antigravity's side pane or sidebar view.</p>
-            <div class="tool-card__foot">
-              <code class="path-pill">antigravity/panel/</code>
-              <a class="tool-link" href="#get-started" data-tab-jump="panel">Setup →</a>
-            </div>
-          </article>
-
-          <article class="tool-card tool-card--muted">
-            <div class="tool-card__top">
-              <div class="tool-card__identity">
-                <span class="tool-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/>
-                  </svg>
-                </span>
-                <h3 class="tool-card__name">GitHub Copilot (VS Code)</h3>
-              </div>
-              <span class="status-badge status-badge--planned">Planned · API limited</span>
-            </div>
-            <p class="tool-card__surface">VS Code Chat extension</p>
-            <p class="tool-card__desc">Awaiting a stable public extension API for live context-window and per-window quota metrics without private scraping.</p>
-            <div class="tool-card__foot">
-              <code class="path-pill">vscode/ (planned)</code>
-            </div>
-          </article>
-
-          <article class="tool-card tool-card--muted">
-            <div class="tool-card__top">
-              <div class="tool-card__identity">
-                <span class="tool-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="12" r="9"/>
-                    <path d="M9 10h.01M15 10h.01M9 15h6"/>
-                  </svg>
-                </span>
-                <h3 class="tool-card__name">Devin</h3>
-              </div>
-              <span class="status-badge status-badge--planned">Planned</span>
-            </div>
-            <p class="tool-card__surface">Agent session meter</p>
-            <p class="tool-card__desc">Reserved slot following the same three-dial contract once local hook or status surface integration is added.</p>
-            <div class="tool-card__foot">
-              <code class="path-pill">devin/ (planned)</code>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section--subtle" id="get-started">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">Setup</p>
-          <h2 class="section-title">How to get started</h2>
-          <p class="section-desc">Pick your agent below. Instructions stay on clean neutral step surfaces; copyable commands and config snippets sit inside dark terminal blocks.</p>
-        </div>
-
-        <div class="tablist" role="tablist" aria-label="Installation guides">
-          <button class="tab-btn is-active" id="tab-claude" type="button" role="tab" aria-selected="true" aria-controls="panel-claude" data-tab="claude">Claude Code</button>
-          <button class="tab-btn" id="tab-agy" type="button" role="tab" aria-selected="false" aria-controls="panel-agy" data-tab="agy">Antigravity CLI</button>
-          <button class="tab-btn" id="tab-panel" type="button" role="tab" aria-selected="false" aria-controls="panel-panel" data-tab="panel">Antigravity Panel</button>
-          <button class="tab-btn" id="tab-copilot" type="button" role="tab" aria-selected="false" aria-controls="panel-copilot" data-tab="copilot">GitHub Copilot CLI</button>
-        </div>
-
-        <div class="tab-panel is-active" id="panel-claude" role="tabpanel" aria-labelledby="tab-claude">
-          <ol class="steps-list">
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">1</span>
-              <div class="step-content">
-                <h3 class="step-title">Install the meter from the marketplace</h3>
-                <p class="step-prose">Requires the Claude Code VS Code extension and the <code>claude</code> CLI on your <code>PATH</code> (built on 2.1.353). Run the install command in an integrated terminal, answer <code>y</code> to add the marketplace, and press Enter for <strong>user</strong> scope.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">SHELL</span>
-                    <button class="copy-btn" type="button" aria-label="Copy shell command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-cmd">claude</span> plugin install usage-meter --marketplace arbitrarybytes/agentic-usage</code></pre>
-                </div>
-              </div>
-            </li>
-
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">2</span>
-              <div class="step-content">
-                <h3 class="step-title">Or install directly inside a terminal session</h3>
-                <p class="step-prose">Already inside a Claude Code prompt? Paste this single slash command instead.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">TEXT</span>
-                    <button class="copy-btn" type="button" aria-label="Copy plugin slash command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-cmd">/plugin</span> install usage-meter --marketplace arbitrarybytes/agentic-usage</code></pre>
-                </div>
-              </div>
-            </li>
-
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">3</span>
-              <div class="step-content">
-                <h3 class="step-title">Optional: run from a local clone</h3>
-                <p class="step-prose">To develop or run directly from a checkout, point <code>CLAUDE_CODE_PLUGIN_DIRS</code> in <code>~/.claude/settings.json</code> at the plugin directory. Use either the clone or the marketplace install—not both, or you will see two bands.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">JSON</span>
-                    <button class="copy-btn" type="button" aria-label="Copy JSON config">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code>{
-  <span class="tok-key">"env"</span>: {
-    <span class="tok-key">"CLAUDE_CODE_PLUGIN_DIRS"</span>: <span class="tok-str">"/absolute/path/to/agentic-usage/claude-code/usage-meter"</span>
+  <section class="pane pane--rules" id="rules" aria-labelledby="rules-h">
+    <div class="pane__title"><h2 class="pane__name" id="rules-h">rules</h2><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">colours, pace, run-out, deltas</span></div>
+    <p class="rules__intro">The same rules in every meter. Load an example into the lab and watch the status line at the bottom<span class="rules__scr"> of the screen</span>.</p>
+    <dl class="rules">
+      <div class="rules__row"><dt><span class="swatch" style="background:var(--green-fill)" aria-hidden="true"></span><span>green</span><span class="sgr" aria-hidden="true">  SGR 32</span></dt><dd>Below 70%, and not running out before the reset.</dd><div class="rules__load"><button class="load needs-js" type="button" data-load="onpace" aria-label="Load example into the lab: 40% used 2 hours in: green, resets in 3h">Load</button></div></div>
+      <div class="rules__row"><dt><span class="swatch" style="background:var(--amber-fill)" aria-hidden="true"></span><span>amber</span><span class="sgr" aria-hidden="true">  SGR 33</span></dt><dd>From 70%, <button class="load needs-js" type="button" data-load="seventy" aria-label="Load example into the lab: 72% used, 4 hours in: amber from 70%, resets in 1h">70%</button> or 10 points ahead of pace, <button class="load needs-js" type="button" data-load="sprint" aria-label="Load example into the lab: 12% of the week in 2 hours: amber, 11 points ahead of pace">ahead</button> or whenever the current pace runs out before the reset. <button class="load needs-js" type="button" data-load="ahead45" aria-label="Load example into the lab: 45% used, 2 hours in: amber because it runs out in about 2h 27m, before the reset in 3h">runs out</button></dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span class="swatch" style="background:var(--red-fill)" aria-hidden="true"></span><span>red</span><span class="sgr" aria-hidden="true">  SGR 31</span></dt><dd>From 90%. At 100% the caption says <code>limit reached</code>, then when the window resets.</dd><div class="rules__load"><button class="load needs-js" type="button" data-load="near" aria-label="Load example into the lab: 93% used: red, runs out in about 19 minutes">Load</button></div></div>
+      <div class="rules__row"><dt><span class="swatch" style="background:var(--tick)" aria-hidden="true"></span><span>tick</span><span class="sgr" aria-hidden="true">  SGR 97</span></dt><dd>How far into the window you are: elapsed ÷ window. Filled cells past it mean you’re spending faster than the clock.</dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span class="swatch" style="background:var(--empty)" aria-hidden="true"></span><span>dim</span><span class="sgr" aria-hidden="true">  SGR 2</span></dt><dd>Empty cells, and text that isn’t a warning.</dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span>resets, runs out</span></dt><dd><code>resets in …</code> is the window’s clock: the time until the window starts again. Your usage does not change it. It shows whenever the reset time is known. <code>runs out in ~…</code> is an estimate from your usage so far. It shows beside the reset time, never in place of it.</dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span>run-out</span></dt><dd>(100 − used) × elapsed ÷ used. When the result is before the reset, the caption adds <code>runs out in ~…</code>. No estimate in the first 2% of a window, at 0% used, or at 100%.</dd><div class="rules__load"><button class="load needs-js" type="button" data-load="fresh" aria-label="Load example into the lab: 2% used, 4 minutes in: too early to project, resets in 4h 56m">Load</button></div></div>
+      <div class="rules__row"><dt><span>delta</span></dt><dd>A jump of 0.5 points or more shows <code>(+3%)</code> for 5 minutes. The one-row layouts put it after the percentage. The <code>full</code> layout and the panel put it at the end of the caption. In the status lines, jumps no more than 2 minutes apart add up. A figure saved more than an hour ago isn’t compared against, so the first redraw after a break doesn’t count the whole break as one turn. Claude Code raises a toast instead.</dd><div class="rules__load"><button class="load needs-js" type="button" data-load="heavy" aria-label="Load example into the lab: 82% used, +3% last turn: runs out in about 42 minutes">Load</button></div></div>
+      <div class="rules__row"><dt><span>layouts</span></dt><dd><code>compact</code> (default): one row, short labels, 5-cell bars with the tick. <code>text</code>: one row, no bars. <code>full</code>: 10-cell bars with captions, or large gauges in Claude Code’s graphical surfaces. <code>grouped</code>: the limits on one row, and above them a context bar as wide as that row.</dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span>full width</span></dt><dd>In the status lines, <code>full</code> draws two rows when all the columns fit. A column is 23 wide, or as wide as its caption. Otherwise each dial gets its own row, with its caption beside it.</dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span>short text</span></dt><dd>When the status lines run short of space, <code>resets in</code> becomes <code>resets</code> and <code>runs out in</code> becomes <code>out</code>. In <code>compact</code>, <code>text</code> and <code>grouped</code>, dials then wrap to more rows. In <code>full</code> with one dial per row, <code>limit reached</code> can become <code>full</code>, and a caption can be cut with an ellipsis.</dd><div class="rules__load"></div></div>
+      <div class="rules__row"><dt><span>NO_COLOR, TERM=dumb</span></dt><dd>Turn the ANSI colours off. The tick and cells still show pace.</dd><div class="rules__load"></div></div>
+    </dl>
+  </section>
+</div>
+</div></section>
+<section class="win" id="claude-code" data-win="claude-code" aria-labelledby="claude-code-h"><div class="win__in">
+<header class="winhead"><div class="winhead__row"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-band"/></svg><h2 id="claude-code-h" tabindex="-1">Claude Code: usage-meter</h2><span class="chip chip--available">available</span></div><p class="winsub">A band above the Claude Code prompt box with Context and plan-limit dials, and toasts when a limit or the context needs your attention. Works in the VS Code extension, the desktop app and the terminal.</p></header>
+<div class="split">
+<div class="split__l"><section class="pane pane--surface" aria-labelledby="claude-code-surface-h"><div class="pane__title"><h3 class="pane__name" id="claude-code-surface-h">surface</h3><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">live, example figures</span></div><fieldset class="seg seg--layout needs-js"><legend>layout</legend><label><input type="radio" name="layout-claude-code" value="compact" data-layout-switch checked><span>compact</span></label><label><input type="radio" name="layout-claude-code" value="text" data-layout-switch><span>text</span></label><label><input type="radio" name="layout-claude-code" value="full" data-layout-switch><span>full</span></label><label><input type="radio" name="layout-claude-code" value="grouped" data-layout-switch><span>grouped</span></label></fieldset><div class="surface surface--band" data-surface="claude-code" data-kind="band"><div class="band" aria-hidden="true" data-layout="compact"><div class="bdial"><b>Context</b><span class="lvl" data-band="green"><span style="width:14%"></span></span><b><span class="g">14%</span></b></div><div class="bdial"><b>5-hour</b><span class="lvl" data-band="amber"><span style="width:82%"></span></span><b><span class="a">82%</span></b><span><span class="dim">resets in 1h 49m</span><span class="a"> · runs out in ~42m</span></span></div><div class="bdial"><b>Weekly</b><span class="lvl" data-band="green"><span style="width:20%"></span></span><b><span class="g">20%</span></b><span><span class="dim">resets in 5d</span></span></div></div><div class="promptbox" aria-hidden="true">the prompt box</div><div class="toasts" aria-hidden="true"><p class="toasts__label">toasts</p><ul class="toasts__list"><li class="toast">That turn used 3% of the 5-hour limit.</li><li class="toast">5-hour limit 82% used. Resets in 1h 49m.</li></ul></div><p class="sr-only surf-sr">Claude Code band, example figures. Context 14%. 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes. Weekly limit 20% used, resets in 5 days. Toasts: That turn used 3% of the 5-hour limit. 5-hour limit 82% used. Resets in 1h 49m.</p></div><div class="subblock"><h4 class="subblock__h">In a terminal session</h4><div class="surface surface--text" data-surface="claude-code" data-kind="text"><div class="screen" aria-hidden="true"><div class="layout layout--wide"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b>   <b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b><span class="dim"> resets in 1h 49m</span><span class="a"> · runs out in ~42m</span></span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b><span class="dim"> resets in 5d</span></span></div><div class="layout layout--narrow"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b></span><span class="row"><b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b><span class="dim"> resets in 1h 49m</span></span><span class="row"><span class="a">runs out in ~42m</span></span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b><span class="dim"> resets in 5d</span></span></div></div><p class="readout" aria-hidden="true">compact layout: one row when the dials fit; narrower, they wrap.</p><p class="sr-only surf-sr">Claude Code in a terminal, example figures. Context 14%. 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes. Weekly limit 20% used, resets in 5 days.</p></div></div>
+  <p class="shots">Screenshots: <a href="images/band-light.png">light<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ext"/></svg></a> <a href="images/band-dark.png">dark<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ext"/></svg></a></p></section></div>
+<div class="split__r"><div class="pane pane--steps">
+<section class="pane__sec" aria-labelledby="claude-code-shows"><div class="pane__title"><h3 class="pane__name" id="claude-code-shows">what it shows<a class="hash" href="#claude-code-shows" aria-label="Link to what it shows"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><ul><li>Context: how full the context window is, in tokens.</li><li>5-hour and Weekly: how much of each plan limit you’ve used. The tick marks how far through the window you are; segments past it mean you’re using the limit faster than the clock.</li><li>The caption says when the limit resets. If your current pace runs out before then, it also says <code>runs out in ~…</code> (amber or red). After the reset time passes with no new figure, it says <code>window reset</code> and the dial shows 0%.</li></ul><p>It shows a toast when:</p><ul><li>a limit crosses 80% or 90%</li><li>you’re burning a limit well ahead of pace</li><li>a single turn uses 3% or more of the 5-hour limit</li><li>a heavy model (Opus, Fable) is working over 40% or more of the context</li><li>the context passes 85%</li><li>a subagent starts on a heavy model</li></ul><p class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg><span>The 5-hour and Weekly dials need the limit figures Claude Code reports for Claude subscription plans (Pro, Max). With an API key you see the Context dial only.</span></p></section>
+<section class="pane__sec" aria-labelledby="claude-code-install"><div class="pane__title"><h3 class="pane__name" id="claude-code-install">install<a class="hash" href="#claude-code-install" aria-label="Link to install"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>You need the <a href="https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code">Claude Code extension for VS Code</a> and the <code>claude</code> CLI on your <code>PATH</code>, both on a recent release. The meter was built on Claude Code 2.1.353.</p>
+<ol class="steps">
+<li>In VS Code, open the integrated terminal (Terminal &gt; New Terminal).</li>
+<li>Install the meter for your user, so it loads in every project:<div class="codeblk"><div class="cmd" role="group" aria-label="install command"><pre class="cmd__pre" id="claude-code-cmd"><code><span class="prompt" aria-hidden="true">$ </span>claude plugin install usage-meter --marketplace arbitrarybytes/agentic-usage</code></pre><button class="copy needs-js" type="button" data-copy="claude-code-cmd" aria-label="Copy install command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div><p>Answer <code>y</code> when it asks to add the <code>arbitrarybytes/agentic-usage</code> marketplace, then press Enter to pick the user scope.</p></li>
+<li>Open the Claude Code panel and start a new session. The band appears above the prompt box once Claude Code reports its first usage figures, usually after your first message.</li>
+</ol>
+<p>From a Claude Code session in a terminal, the same install is one line at the prompt:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="slash command"><pre class="cmd__pre" id="claude-code-slash"><code>/plugin install usage-meter --marketplace arbitrarybytes/agentic-usage</code></pre><button class="copy needs-js" type="button" data-copy="claude-code-slash" aria-label="Copy slash command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+<p>The VS Code panel and the desktop app draw the dials as graphics. A terminal session draws the same figures as text.</p></section>
+<section class="pane__sec" aria-labelledby="claude-code-layouts"><div class="pane__title"><h3 class="pane__name" id="claude-code-layouts">layouts<a class="hash" href="#claude-code-layouts" aria-label="Link to layouts"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p><code>compact</code> is the default: one row with small bars. The bars in the graphical surfaces have no tick. <code>text</code> is one row without bars. <code>full</code> is two rows of bars in a terminal, and large gauges elsewhere. <code>grouped</code> puts the limits on one row, and above them a context bar as wide as that row. To change the layout:</p><ol class="steps"><li>Type <code>/config</code> in Claude Code.</li><li>Find the <code>Band layout</code> setting of usage-meter.</li><li>Select <code>compact</code>, <code>grouped</code>, <code>full</code> or <code>text</code>.</li></ol></section>
+<section class="pane__sec" aria-labelledby="claude-code-clone"><div class="pane__title"><h3 class="pane__name" id="claude-code-clone">run from a clone<a class="hash" href="#claude-code-clone" aria-label="Link to run from a clone"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>If you’d rather run the code straight from your copy of this repository, clone it and point Claude Code at the plugin folder in <code>~/.claude/settings.json</code>:</p>
+<div class="codeblk"><p class="cmd__file">~/.claude/settings.json</p><div class="cmd" role="group" aria-label="settings JSON"><pre class="cmd__pre" id="claude-code-json"><code>{
+  "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "/absolute/path/to/agentic-usage/claude-code/usage-meter"
   }
-}</code></pre>
-                </div>
-
-                <div class="callout callout--note">
-                  <span class="callout__title">Note</span>
-                  <p>The 5-hour and Weekly dials read limit figures reported on Claude subscription plans (Pro, Max). With an API key, only the Context dial appears.</p>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-
-        <div class="tab-panel" id="panel-agy" role="tabpanel" aria-labelledby="tab-agy" hidden>
-          <ol class="steps-list">
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">1</span>
-              <div class="step-content">
-                <h3 class="step-title">Clone the repository</h3>
-                <p class="step-prose">Requires <code>Node.js 18+</code> on your <code>PATH</code> and a recent Antigravity CLI (<code>agy</code>). Zero <code>npm install</code> needed.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">SHELL</span>
-                    <button class="copy-btn" type="button" aria-label="Copy git clone command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-cmd">git</span> clone https://github.com/arbitrarybytes/agentic-usage.git</code></pre>
-                </div>
-              </div>
-            </li>
-
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">2</span>
-              <div class="step-content">
-                <h3 class="step-title">Configure <code>statusLine</code> in Antigravity CLI settings</h3>
-                <p class="step-prose">Edit <code>~/.gemini/antigravity-cli/settings.json</code> (or <code>%USERPROFILE%\.gemini\antigravity-cli\settings.json</code> on Windows) and point the command at <code>statusline.mjs</code>.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">JSON</span>
-                    <button class="copy-btn" type="button" aria-label="Copy Antigravity settings JSON">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code>{
-  <span class="tok-key">"statusLine"</span>: {
-    <span class="tok-key">"type"</span>: <span class="tok-str">"command"</span>,
-    <span class="tok-key">"command"</span>: <span class="tok-str">"node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs"</span>,
-    <span class="tok-key">"stack_with_default"</span>: <span class="tok-bool">true</span>
+}</code></pre><button class="copy needs-js" type="button" data-copy="claude-code-json" aria-label="Copy settings JSON"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+<p class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg><span>Use either the clone or the marketplace install, not both. With both, you get two bands.</span></p></section>
+<section class="pane__sec" aria-labelledby="claude-code-update"><div class="pane__title"><h3 class="pane__name" id="claude-code-update">update or remove<a class="hash" href="#claude-code-update" aria-label="Link to update or remove"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><div class="codeblk"><div class="cmd" role="group" aria-label="update and remove commands"><pre class="cmd__pre" id="claude-code-update-cmd"><code><span class="prompt" aria-hidden="true">$ </span>claude plugin update usage-meter
+<span class="prompt" aria-hidden="true">$ </span>claude plugin uninstall usage-meter</code></pre><button class="copy needs-js" type="button" data-copy="claude-code-update-cmd" aria-label="Copy update and remove commands"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div></section>
+<section class="pane__sec" aria-labelledby="claude-code-develop"><div class="pane__title"><h3 class="pane__name" id="claude-code-develop">develop<a class="hash" href="#claude-code-develop" aria-label="Link to develop"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Run Claude Code with the folder loaded; it reloads the plugin after each turn that edits it:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="develop command"><pre class="cmd__pre" id="claude-code-run"><code><span class="prompt" aria-hidden="true">$ </span>claude --plugin-dir claude-code/usage-meter</code></pre><button class="copy needs-js" type="button" data-copy="claude-code-run" aria-label="Copy develop command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+<p>Before committing:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="validate and test commands"><pre class="cmd__pre" id="claude-code-check"><code><span class="prompt" aria-hidden="true">$ </span>claude plugin validate claude-code/usage-meter
+<span class="prompt" aria-hidden="true">$ </span>claude plugin test claude-code/usage-meter</code></pre><button class="copy needs-js" type="button" data-copy="claude-code-check" aria-label="Copy validate and test commands"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+<p>Files: <a href="https://github.com/arbitrarybytes/agentic-usage/tree/main/claude-code/usage-meter">claude-code/usage-meter/</a> (the hooks module, the meter’s arithmetic, the type contract and tests).</p></section>
+</div></div>
+</div>
+</div></section>
+<section class="win" id="agy" data-win="agy" aria-labelledby="agy-h"><div class="win__in">
+<header class="winhead"><div class="winhead__row"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-statusline"/></svg><h2 id="agy-h" tabindex="-1">Antigravity CLI: status line</h2><span class="chip chip--available">available</span></div><p class="winsub">The same three dials in the Antigravity CLI’s status line, as one row by default. No toasts: agy gives a status line no way to raise one, so the warnings are in the captions and colours.</p></header>
+<div class="split">
+<div class="split__l"><section class="pane pane--surface" aria-labelledby="agy-surface-h"><div class="pane__title"><h3 class="pane__name" id="agy-surface-h">surface</h3><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">live, example figures</span></div><fieldset class="seg seg--layout needs-js"><legend>layout</legend><label><input type="radio" name="layout-agy" value="compact" data-layout-switch checked><span>compact</span></label><label><input type="radio" name="layout-agy" value="text" data-layout-switch><span>text</span></label><label><input type="radio" name="layout-agy" value="full" data-layout-switch><span>full</span></label><label><input type="radio" name="layout-agy" value="grouped" data-layout-switch><span>grouped</span></label></fieldset><div class="surface surface--text" data-surface="agy" data-kind="text"><div class="screen" aria-hidden="true"><div class="layout layout--wide"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b>   <b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 1h 49m</span><span class="dim"> · </span><span class="a">out ~42m</span></span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 5d</span></span></div><div class="layout layout--narrow"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b></span><span class="row"><b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 1h 49m</span><span class="dim"> · </span><span class="a">out ~4</span>…</span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 5d</span></span></div></div><p class="readout" aria-hidden="true">compact layout: one row when the text fits, else more rows.</p><p class="sr-only surf-sr">agy status line, example figures. Context 14%. 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes, up 3 points last turn. Weekly limit 20% used, resets in 5 days.</p></div></section></div>
+<div class="split__r"><div class="pane pane--steps">
+<section class="pane__sec" aria-labelledby="agy-shows"><div class="pane__title"><h3 class="pane__name" id="agy-shows">what it shows<a class="hash" href="#agy-shows" aria-label="Link to what it shows"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><ul><li>Context: how full the context window is. agy measures it against its auto-compact point, so it fills sooner than the window size suggests.</li><li>5-hour and Weekly: the quota for the model you’re on. Gemini models draw on agy’s Gemini buckets, other models on its third-party buckets.</li><li>The tick, the colours and the <code>resets in …</code> and <code>runs out in ~…</code> text work as in every meter. In a narrow terminal, the text gets shorter, then the dials wrap to more rows.</li></ul></section>
+<section class="pane__sec" aria-labelledby="agy-install"><div class="pane__title"><h3 class="pane__name" id="agy-install">install<a class="hash" href="#agy-install" aria-label="Link to install"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>You need <a href="https://nodejs.org/">Node.js</a> 18 or later on your <code>PATH</code>, and a recent Antigravity CLI.</p>
+<ol class="steps">
+<li>Clone this repository:<div class="codeblk"><div class="cmd" role="group" aria-label="clone command"><pre class="cmd__pre" id="agy-clone"><code><span class="prompt" aria-hidden="true">$ </span>git clone https://github.com/arbitrarybytes/agentic-usage.git</code></pre><button class="copy needs-js" type="button" data-copy="agy-clone" aria-label="Copy clone command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div></li>
+<li>Add a <code>statusLine</code> to agy’s settings, with the path to your clone:<div class="codeblk"><p class="cmd__file">~/.gemini/antigravity-cli/settings.json (Windows: %USERPROFILE%\.gemini\antigravity-cli\settings.json)</p><div class="cmd" role="group" aria-label="agy settings JSON"><pre class="cmd__pre" id="agy-json"><code>{
+  "statusLine": {
+    "type": "command",
+    "command": "node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs"
   }
-}</code></pre>
-                </div>
-
-                <div class="callout callout--tip">
-                  <span class="callout__title">Tip — Windows paths</span>
-                  <p>Write the path with forward slashes and no quotes, for example <code>node C:/path/to/agentic-usage/antigravity/statusline/statusline.mjs</code>, because <code>agy</code> invokes the command through <code>cmd /c</code>.</p>
-                </div>
-              </div>
-            </li>
-
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">3</span>
-              <div class="step-content">
-                <h3 class="step-title">Start <code>agy</code> and toggle anytime</h3>
-                <p class="step-prose">The two-row bars appear after the first reported usage update. Use <code>/statusline off</code> and <code>/statusline on</code> to pause or resume, and <code>git pull</code> in your clone to update.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">POWERSHELL</span>
-                    <button class="copy-btn" type="button" aria-label="Copy Antigravity test command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-cmd">node</span> --test antigravity/statusline/meter.test.mjs</code></pre>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-
-        <div class="tab-panel" id="panel-panel" role="tabpanel" aria-labelledby="tab-panel" hidden>
-          <ol class="steps-list">
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">1</span>
-              <div class="step-content">
-                <h3 class="step-title">Register the stdio MCP server</h3>
-                <p class="step-prose">Add the zero-dependency <code>server.mjs</code> entry to your MCP config while keeping the cloned repository layout intact so relative imports to <code>../statusline/</code> keep resolving.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">JSON</span>
-                    <button class="copy-btn" type="button" aria-label="Copy MCP server config JSON">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code>{
-  <span class="tok-key">"mcpServers"</span>: {
-    <span class="tok-key">"usage-meter"</span>: {
-      <span class="tok-key">"command"</span>: <span class="tok-str">"node"</span>,
-      <span class="tok-key">"args"</span>: [<span class="tok-str">"/absolute/path/to/agentic-usage/antigravity/panel/server.mjs"</span>]
+}</code></pre><button class="copy needs-js" type="button" data-copy="agy-json" aria-label="Copy agy settings JSON"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div><p>On Windows, write the path with forward slashes and no quotes, such as <code>node C:/path/to/agentic-usage/antigravity/statusline/statusline.mjs</code>: agy runs it with <code>cmd /c</code>.</p></li>
+<li>Start <code>agy</code>. The meter appears once agy reports its first figures.</li>
+</ol></section>
+<section class="pane__sec" aria-labelledby="agy-layouts"><div class="pane__title"><h3 class="pane__name" id="agy-layouts">layouts<a class="hash" href="#agy-layouts" aria-label="Link to layouts"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p><code>compact</code> is the default. To choose another layout, add <code>--layout=text</code>, <code>--layout=full</code> or <code>--layout=grouped</code> to the status line command. <code>grouped</code> puts the limits on one row, and above them a context bar as wide as that row:</p><div class="codeblk"><div class="cmd" role="group" aria-label="layout command"><pre class="cmd__pre" id="agy-layout-cmd"><code>node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs --layout=full</code></pre><button class="copy needs-js" type="button" data-copy="agy-layout-cmd" aria-label="Copy layout command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div><p>You can also set the <code>AGENTIC_USAGE_LAYOUT</code> environment variable before you start agy. The <code>--layout</code> argument wins over the variable.</p></section>
+<section class="pane__sec" aria-labelledby="agy-stack"><div class="pane__title"><h3 class="pane__name" id="agy-stack">keep agy’s own status bar<a class="hash" href="#agy-stack" aria-label="Link to keep agy’s own status bar"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Add <code>"stack_with_default": true</code> to the <code>statusLine</code> object and the meter shows below agy’s bar. <code>/statusline off</code> and <code>/statusline on</code> pause and resume it.</p></section>
+<section class="pane__sec" aria-labelledby="agy-deltas"><div class="pane__title"><h3 class="pane__name" id="agy-deltas">per-turn deltas<a class="hash" href="#agy-deltas" aria-label="Link to per-turn deltas"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>When a limit jumps by at least 0.5 points, the meter shows the change, for example <code>82% (+3%)</code>, for 5 minutes across redraws. Jumps no more than 2 minutes apart add up into one change. In the <code>full</code> layout with one dial per row, a long caption is shortened first. The delta is dropped only if that keeps a reset time whole. State is kept in <code>~/.gemini/antigravity-cli/usage-state.json</code> (override with <code>AGENTIC_USAGE_STATE_FILE</code>). A figure saved more than an hour ago isn’t compared against, so the first redraw after a break doesn’t show the whole break’s usage as one turn’s.</p><p><code>NO_COLOR</code> or <code>TERM=dumb</code> turns off the ANSI colours.</p></section>
+<section class="pane__sec" aria-labelledby="agy-update"><div class="pane__title"><h3 class="pane__name" id="agy-update">update or remove<a class="hash" href="#agy-update" aria-label="Link to update or remove"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>To update, <code>git pull</code> in your clone. To remove it, run <code>/statusline reset</code> or delete the <code>statusLine</code> block.</p></section>
+</div></div>
+</div>
+</div></section>
+<section class="win" id="copilot" data-win="copilot" aria-labelledby="copilot-h"><div class="win__in">
+<header class="winhead"><div class="winhead__row"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-statusline"/></svg><h2 id="copilot-h" tabindex="-1">GitHub Copilot CLI: status line</h2><span class="chip chip--experimental">experimental</span></div><p class="winsub">The same dials in the GitHub Copilot CLI status line. No dependencies; needs Node.js 18 or later and Copilot CLI’s experimental status line.</p></header>
+<div class="split">
+<div class="split__l"><section class="pane pane--surface" aria-labelledby="copilot-surface-h"><div class="pane__title"><h3 class="pane__name" id="copilot-surface-h">surface</h3><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">live, example figures</span></div><fieldset class="seg seg--layout needs-js"><legend>layout</legend><label><input type="radio" name="layout-copilot" value="compact" data-layout-switch checked><span>compact</span></label><label><input type="radio" name="layout-copilot" value="text" data-layout-switch><span>text</span></label><label><input type="radio" name="layout-copilot" value="full" data-layout-switch><span>full</span></label><label><input type="radio" name="layout-copilot" value="grouped" data-layout-switch><span>grouped</span></label></fieldset><div class="surface surface--text" data-surface="copilot" data-kind="text"><div class="screen" aria-hidden="true"><div class="layout layout--wide"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b>   <b>Prem</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 10d 21h</span><span class="dim"> · </span><span class="a">out ~4d 4h</span></span><span class="row"><b>Chat</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 22d</span></span></div><div class="layout layout--narrow"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b></span><span class="row"><b>Prem</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b> <span class="a delta">(+3%)</span> <span class="dim">resets 10d 21h</span><span class="dim"> · </span><span class="a">out</span>…</span><span class="row"><b>Chat</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b> <span class="dim">resets 22d</span></span></div></div><p class="readout" aria-hidden="true">compact layout: one row when the text fits, else more rows.</p><p class="sr-only surf-sr">GitHub Copilot CLI status line, example figures. Context 14%. Premium limit 82% used, resets in 10 days 21 hours, runs out in about 4 days 4 hours, up 3 points last turn. Chat limit 20% used, resets in 22 days.</p></div></section></div>
+<div class="split__r"><div class="pane pane--steps">
+<section class="pane__sec" aria-labelledby="copilot-shows"><div class="pane__title"><h3 class="pane__name" id="copilot-shows">what it shows<a class="hash" href="#copilot-shows" aria-label="Link to what it shows"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><ul><li>Context: from the context figures Copilot CLI sends. The <code>full</code> layout shows the model name beneath.</li><li>Premium and Chat (or any other quota bucket Copilot reports): how much you’ve used, with the reset. A bucket marked unlimited or disabled is skipped.</li><li>With no quota figures at all, the Context dial shows the session’s premium requests instead, such as <code>4 reqs</code>.</li></ul><p class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg><span>Copilot in VS Code has no public extension API for live context or quota figures, so a VS Code meter is planned, not built.</span></p></section>
+<section class="pane__sec" aria-labelledby="copilot-install"><div class="pane__title"><h3 class="pane__name" id="copilot-install">install<a class="hash" href="#copilot-install" aria-label="Link to install"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><ol class="steps">
+<li>Clone this repository:<div class="codeblk"><div class="cmd" role="group" aria-label="clone command"><pre class="cmd__pre" id="copilot-clone"><code><span class="prompt" aria-hidden="true">$ </span>git clone https://github.com/arbitrarybytes/agentic-usage.git</code></pre><button class="copy needs-js" type="button" data-copy="copilot-clone" aria-label="Copy clone command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div></li>
+<li>Turn on experimental features and add the status line to <code>~/.copilot/config.json</code> (some versions use <code>~/.copilot/settings.json</code>):<div class="codeblk"><div class="cmd" role="group" aria-label="Copilot settings JSON"><pre class="cmd__pre" id="copilot-json"><code>{
+  "experimental": true,
+  "statusLine": {
+    "type": "command",
+    "command": "node /absolute/path/to/agentic-usage/copilot/statusline/statusline.mjs",
+    "padding": 0
+  }
+}</code></pre><button class="copy needs-js" type="button" data-copy="copilot-json" aria-label="Copy Copilot settings JSON"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div></li>
+<li>Start Copilot CLI. The meter appears once it sends its first status-line payload.</li>
+</ol></section>
+<section class="pane__sec" aria-labelledby="copilot-layouts"><div class="pane__title"><h3 class="pane__name" id="copilot-layouts">layouts<a class="hash" href="#copilot-layouts" aria-label="Link to layouts"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p><code>compact</code> is the default. To choose another layout, add <code>--layout=text</code>, <code>--layout=full</code> or <code>--layout=grouped</code> to the status line command. <code>grouped</code> puts the limits on one row, and above them a context bar as wide as that row:</p><div class="codeblk"><div class="cmd" role="group" aria-label="layout command"><pre class="cmd__pre" id="copilot-layout-cmd"><code>node /absolute/path/to/agentic-usage/copilot/statusline/statusline.mjs --layout=full</code></pre><button class="copy needs-js" type="button" data-copy="copilot-layout-cmd" aria-label="Copy layout command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div><p>You can also set the <code>AGENTIC_USAGE_LAYOUT</code> environment variable before you start Copilot CLI. The <code>--layout</code> argument wins over the variable.</p></section>
+<section class="pane__sec" aria-labelledby="copilot-windows"><div class="pane__title"><h3 class="pane__name" id="copilot-windows">Windows<a class="hash" href="#copilot-windows" aria-label="Link to Windows"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Use forward slashes with no extra quotes, for example <code>node C:/path/to/agentic-usage/copilot/statusline/statusline.mjs</code>. If your Copilot CLI build has trouble passing arguments, put the command in a <code>.cmd</code> file and point <code>command</code> at that file:</p>
+<div class="codeblk"><p class="cmd__file">copilot-statusline.cmd</p><div class="cmd" role="group" aria-label="cmd wrapper"><pre class="cmd__pre" id="copilot-cmd"><code>@echo off
+node C:\path\to\agentic-usage\copilot\statusline\statusline.mjs</code></pre><button class="copy needs-js" type="button" data-copy="copilot-cmd" aria-label="Copy cmd wrapper"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div></section>
+<section class="pane__sec" aria-labelledby="copilot-quota"><div class="pane__title"><h3 class="pane__name" id="copilot-quota">where the limits come from<a class="hash" href="#copilot-quota" aria-label="Link to where the limits come from"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Copilot CLI doesn’t always include quota figures in its status-line payload, so the meter tries three sources in order:</p>
+<ol class="steps">
+<li>The payload’s <code>quota</code> or <code>quota_snapshots</code>, when present.</li>
+<li>A local quota cache, <code>~/.copilot/usage-quota.json</code> (override with <code>AGENTIC_USAGE_COPILOT_QUOTA_FILE</code>).</li>
+<li>Otherwise the session’s <code>cost.total_premium_requests</code>, shown beside Context.</li>
+</ol>
+<p>The status line itself makes no network calls. It ignores a cache file older than 24 hours, and figures whose reset date has passed. You can fill the cache with the GitHub CLI:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="cache command"><pre class="cmd__pre" id="copilot-gh"><code><span class="prompt" aria-hidden="true">$ </span>gh api copilot_internal/user &gt; ~/.copilot/usage-quota.json</code></pre><button class="copy needs-js" type="button" data-copy="copilot-gh" aria-label="Copy cache command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+<div class="codeblk"><div class="cmd" role="group" aria-label="PowerShell cache command"><pre class="cmd__pre" id="copilot-gh-ps"><code><span class="prompt" aria-hidden="true">PS> </span>gh api copilot_internal/user | Set-Content -Encoding utf8 "$HOME/.copilot/usage-quota.json"</code></pre><button class="copy needs-js" type="button" data-copy="copilot-gh-ps" aria-label="Copy PowerShell cache command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+<p class="note"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg><span><code>copilot_internal/user</code> is an undocumented internal endpoint and may change or be unavailable on your plan or Copilot CLI version.</span></p></section>
+<section class="pane__sec" aria-labelledby="copilot-deltas"><div class="pane__title"><h3 class="pane__name" id="copilot-deltas">deltas and colour<a class="hash" href="#copilot-deltas" aria-label="Link to deltas and colour"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Per-turn deltas work as in the agy status line; state is kept in <code>~/.copilot/usage-state.json</code> (override with <code>AGENTIC_USAGE_COPILOT_STATE_FILE</code>). <code>NO_COLOR</code> or <code>TERM=dumb</code> turns the colours off. To preview it without Copilot, pipe a payload in:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="preview command"><pre class="cmd__pre" id="copilot-preview"><code><span class="prompt" aria-hidden="true">$ </span>echo '{"model":"claude-sonnet-4.5","context_window":{"used_percentage":24},"cost":{"total_premium_requests":4},"terminal_width":100}' | node copilot/statusline/statusline.mjs</code></pre><button class="copy needs-js" type="button" data-copy="copilot-preview" aria-label="Copy preview command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div></section>
+</div></div>
+</div>
+</div></section>
+<section class="win" id="panel" data-win="panel" aria-labelledby="panel-h"><div class="win__in">
+<header class="winhead"><div class="winhead__row"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pane"/></svg><h2 id="panel-h" tabindex="-1">Antigravity IDE: side pane</h2><span class="chip chip--prototype">prototype</span></div><p class="winsub">An MCP App that draws the Context, 5-hour and Weekly dials as gauges in the Antigravity side pane (aux_pane) or the global sidebar. No dependencies.</p></header>
+<div class="split">
+<div class="split__l"><section class="pane pane--surface" aria-labelledby="panel-surface-h"><div class="pane__title"><h3 class="pane__name" id="panel-surface-h">surface</h3><span class="pane__rule" aria-hidden="true"></span><span class="pane__meta">live, example figures</span></div><div class="surface surface--panel" data-surface="panel" data-kind="panel"><div class="panel" aria-hidden="true"><div class="panel__head"><span class="panel__title">Usage Meter</span><span class="panel__badge">example</span></div><p class="palert" data-band="amber">5-hour at 82% — resets in 1h 49m · runs out in ~42m (+3%)</p><div class="pcards"><div class="pcard"><svg class="gauge" viewBox="0 0 200 116" width="88" height="51" aria-hidden="true" focusable="false"><path d="M8.02 102.07 A92 92 0 0 1 11.93 77.41 L36.82 84.92 A66 66 0 0 0 34.01 102.62 Z" class="gauge__seg gauge__seg--green"/><path d="M13.12 73.74 A92 92 0 0 1 24.45 51.49 L45.80 66.33 A66 66 0 0 0 37.67 82.29 Z" class="gauge__seg gauge__seg--green"/><path d="M26.72 48.38 A92 92 0 0 1 44.38 30.72 L60.10 51.43 A66 66 0 0 0 47.43 64.10 Z" class="gauge__seg gauge__seg--empty"/><path d="M47.49 28.45 A92 92 0 0 1 69.74 17.12 L78.29 41.67 A66 66 0 0 0 62.33 49.80 Z" class="gauge__seg gauge__seg--empty"/><path d="M73.41 15.93 A92 92 0 0 1 98.07 12.02 L98.62 38.01 A66 66 0 0 0 80.92 40.82 Z" class="gauge__seg gauge__seg--empty"/><path d="M101.93 12.02 A92 92 0 0 1 126.59 15.93 L119.08 40.82 A66 66 0 0 0 101.38 38.01 Z" class="gauge__seg gauge__seg--empty"/><path d="M130.26 17.12 A92 92 0 0 1 152.51 28.45 L137.67 49.80 A66 66 0 0 0 121.71 41.67 Z" class="gauge__seg gauge__seg--empty"/><path d="M155.62 30.72 A92 92 0 0 1 173.28 48.38 L152.57 64.10 A66 66 0 0 0 139.90 51.43 Z" class="gauge__seg gauge__seg--empty"/><path d="M175.55 51.49 A92 92 0 0 1 186.88 73.74 L162.33 82.29 A66 66 0 0 0 154.20 66.33 Z" class="gauge__seg gauge__seg--empty"/><path d="M188.07 77.41 A92 92 0 0 1 191.98 102.07 L165.99 102.62 A66 66 0 0 0 163.18 84.92 Z" class="gauge__seg gauge__seg--empty"/><text x="100" y="100" text-anchor="middle" class="gauge__pct gauge__pct--green">14<tspan class="gauge__unit">%</tspan></text></svg><p class="pcard__label">Context</p><p class="pcard__cap">Gemini 4 Argon (Medium)</p></div><div class="pcard"><svg class="gauge" viewBox="0 0 200 116" width="88" height="51" aria-hidden="true" focusable="false"><path d="M8.02 102.07 A92 92 0 0 1 11.93 77.41 L36.82 84.92 A66 66 0 0 0 34.01 102.62 Z" class="gauge__seg gauge__seg--amber"/><path d="M13.12 73.74 A92 92 0 0 1 24.45 51.49 L45.80 66.33 A66 66 0 0 0 37.67 82.29 Z" class="gauge__seg gauge__seg--amber"/><path d="M26.72 48.38 A92 92 0 0 1 44.38 30.72 L60.10 51.43 A66 66 0 0 0 47.43 64.10 Z" class="gauge__seg gauge__seg--amber"/><path d="M47.49 28.45 A92 92 0 0 1 69.74 17.12 L78.29 41.67 A66 66 0 0 0 62.33 49.80 Z" class="gauge__seg gauge__seg--amber"/><path d="M73.41 15.93 A92 92 0 0 1 98.07 12.02 L98.62 38.01 A66 66 0 0 0 80.92 40.82 Z" class="gauge__seg gauge__seg--amber"/><path d="M101.93 12.02 A92 92 0 0 1 126.59 15.93 L119.08 40.82 A66 66 0 0 0 101.38 38.01 Z" class="gauge__seg gauge__seg--amber"/><path d="M130.26 17.12 A92 92 0 0 1 152.51 28.45 L137.67 49.80 A66 66 0 0 0 121.71 41.67 Z" class="gauge__seg gauge__seg--amber"/><path d="M155.62 30.72 A92 92 0 0 1 173.28 48.38 L152.57 64.10 A66 66 0 0 0 139.90 51.43 Z" class="gauge__seg gauge__seg--amber"/><path d="M175.55 51.49 A92 92 0 0 1 186.88 73.74 L162.33 82.29 A66 66 0 0 0 154.20 66.33 Z" class="gauge__seg gauge__seg--amber"/><path d="M188.07 77.41 A92 92 0 0 1 191.98 102.07 L165.99 102.62 A66 66 0 0 0 163.18 84.92 Z" class="gauge__seg gauge__seg--empty"/><line class="gauge__halo" x1="124.14" y1="51.26" x2="141.63" y2="13.08"/><line class="gauge__tick" x1="124.14" y1="51.26" x2="141.63" y2="13.08"/><text x="100" y="100" text-anchor="middle" class="gauge__pct gauge__pct--amber">82<tspan class="gauge__unit">%</tspan></text></svg><p class="pcard__label">5-hour</p><p class="pcard__cap is-amber">resets in 1h 49m · runs out in ~42m <span class="delta">(+3%)</span></p></div><div class="pcard"><svg class="gauge" viewBox="0 0 200 116" width="88" height="51" aria-hidden="true" focusable="false"><path d="M8.02 102.07 A92 92 0 0 1 11.93 77.41 L36.82 84.92 A66 66 0 0 0 34.01 102.62 Z" class="gauge__seg gauge__seg--green"/><path d="M13.12 73.74 A92 92 0 0 1 24.45 51.49 L45.80 66.33 A66 66 0 0 0 37.67 82.29 Z" class="gauge__seg gauge__seg--green"/><path d="M26.72 48.38 A92 92 0 0 1 44.38 30.72 L60.10 51.43 A66 66 0 0 0 47.43 64.10 Z" class="gauge__seg gauge__seg--empty"/><path d="M47.49 28.45 A92 92 0 0 1 69.74 17.12 L78.29 41.67 A66 66 0 0 0 62.33 49.80 Z" class="gauge__seg gauge__seg--empty"/><path d="M73.41 15.93 A92 92 0 0 1 98.07 12.02 L98.62 38.01 A66 66 0 0 0 80.92 40.82 Z" class="gauge__seg gauge__seg--empty"/><path d="M101.93 12.02 A92 92 0 0 1 126.59 15.93 L119.08 40.82 A66 66 0 0 0 101.38 38.01 Z" class="gauge__seg gauge__seg--empty"/><path d="M130.26 17.12 A92 92 0 0 1 152.51 28.45 L137.67 49.80 A66 66 0 0 0 121.71 41.67 Z" class="gauge__seg gauge__seg--empty"/><path d="M155.62 30.72 A92 92 0 0 1 173.28 48.38 L152.57 64.10 A66 66 0 0 0 139.90 51.43 Z" class="gauge__seg gauge__seg--empty"/><path d="M175.55 51.49 A92 92 0 0 1 186.88 73.74 L162.33 82.29 A66 66 0 0 0 154.20 66.33 Z" class="gauge__seg gauge__seg--empty"/><path d="M188.07 77.41 A92 92 0 0 1 191.98 102.07 L165.99 102.62 A66 66 0 0 0 163.18 84.92 Z" class="gauge__seg gauge__seg--empty"/><line class="gauge__halo" x1="63.84" y1="58.65" x2="37.65" y2="25.82"/><line class="gauge__tick" x1="63.84" y1="58.65" x2="37.65" y2="25.82"/><text x="100" y="100" text-anchor="middle" class="gauge__pct gauge__pct--green">20<tspan class="gauge__unit">%</tspan></text></svg><p class="pcard__label">Weekly</p><p class="pcard__cap">resets in 5d</p></div></div><div class="panel__foot"><span>read just now</span><span>auto-refresh 30s</span></div></div><p class="sr-only surf-sr">Antigravity side pane, example figures. Context 14%, Gemini 4 Argon (Medium). 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes, up 3 points last turn. Weekly limit 20% used, resets in 5 days.</p></div><div class="shows"><div class="pane__title"><h3 class="pane__name" id="panel-shows">what it shows<a class="hash" href="#panel-shows" aria-label="Link to what it shows"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><ul><li>The same three dials as the agy status line, as gauges, with the delta in the caption.</li><li>An alert line above the gauges when a dial warns or turns red.</li><li>Where the figures came from (a badge) and when they were read; it refreshes every 30 seconds.</li></ul></div></section></div>
+<div class="split__r"><div class="pane pane--steps">
+<section class="pane__sec" aria-labelledby="panel-install"><div class="pane__title"><h3 class="pane__name" id="panel-install">MCP config<a class="hash" href="#panel-install" aria-label="Link to MCP config"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Add it to your MCP config, keeping the repository layout intact so its imports from <code>../statusline/</code> resolve:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="MCP config JSON"><pre class="cmd__pre" id="panel-json"><code>{
+  "mcpServers": {
+    "usage-meter": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/agentic-usage/antigravity/panel/server.mjs"
+      ]
     }
   }
-}</code></pre>
-                </div>
+}</code></pre><button class="copy needs-js" type="button" data-copy="panel-json" aria-label="Copy MCP config JSON"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div>
+<p>On Windows, use forward slashes, for example <code>C:/path/to/agentic-usage/antigravity/panel/server.mjs</code>. If you install the folder under <code>~/.gemini/config/plugins/usage-meter-panel</code>, symlink it from your clone so the relative imports still resolve.</p></section>
+<section class="pane__sec" aria-labelledby="panel-data"><div class="pane__title"><h3 class="pane__name" id="panel-data">where the figures come from<a class="hash" href="#panel-data" aria-label="Link to where the figures come from"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>It tries <code>agy usage --json</code> first and falls back to the status line’s state file (<code>AGENTIC_USAGE_STATE_FILE</code> or <code>~/.gemini/antigravity-cli/usage-state.json</code>). From the state file it shows only figures the status line saw in the last hour, for limits whose window hasn’t reset since, from the quota family of the model you’re on. With nothing that current, it says there’s no data rather than show old numbers. A read from <code>agy usage --json</code> is saved to the same file, so the panel and the status line measure deltas from the same baseline.</p></section>
+<section class="pane__sec" aria-labelledby="panel-limits"><div class="pane__title"><h3 class="pane__name" id="panel-limits">limitations<a class="hash" href="#panel-limits" aria-label="Link to limitations"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><ul><li>It lives in the side pane or sidebar, not above the prompt box.</li><li>No host toasts: warnings are in the alert line, the colours and the captions.</li><li>Live figures depend on <code>agy usage --json</code> or the status line’s state file.</li></ul></section>
+<section class="pane__sec" aria-labelledby="panel-test"><div class="pane__title"><h3 class="pane__name" id="panel-test">test it<a class="hash" href="#panel-test" aria-label="Link to test it"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg></a></h3><span class="pane__rule" aria-hidden="true"></span></div><p>Outside an MCP host the UI shows example figures in preview mode. Test the server over stdio:</p><div class="codeblk"><div class="cmd" role="group" aria-label="test command"><pre class="cmd__pre" id="panel-test-cmd"><code><span class="prompt" aria-hidden="true">$ </span>node --test antigravity/panel/panel.test.mjs</code></pre><button class="copy needs-js" type="button" data-copy="panel-test-cmd" aria-label="Copy test command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div></section>
+</div></div>
+</div>
+</div></section>
+<section class="win" id="ref" data-win="ref" aria-labelledby="ref-h"><div class="win__in">
+<header class="winhead"><div class="winhead__row"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg><h2 id="ref-h" tabindex="-1">Reference</h2></div><p class="winsub">Paths, variables, tests and the questions people ask. The rules are in <a href="#rules">0:meter</a>.</p></header>
+<div class="refgrid">
+<section class="pane" id="roadmap" aria-labelledby="roadmap-h"><div class="pane__title"><h3 class="pane__name" id="roadmap-h">roadmap</h3><span class="pane__rule" aria-hidden="true"></span></div>
+<table class="road"><caption class="sr-only">Meter status by tool</caption><thead><tr><th scope="col">tool</th><th scope="col">meter</th><th scope="col">status</th></tr></thead><tbody>
+<tr><td data-label="tool">Claude Code (VS Code extension, CLI)</td><td data-label="meter"><a href="#claude-code"><code>usage-meter</code></a></td><td data-label="status"><span class="chip chip--available">available</span></td></tr>
+<tr><td data-label="tool">GitHub Copilot CLI</td><td data-label="meter"><a href="#copilot">status line</a></td><td data-label="status"><span class="chip chip--experimental">experimental</span></td></tr>
+<tr><td data-label="tool">Google Antigravity CLI (<code>agy</code>)</td><td data-label="meter"><a href="#agy">status line</a></td><td data-label="status"><span class="chip chip--available">available</span></td></tr>
+<tr><td data-label="tool">Google Antigravity IDE</td><td data-label="meter"><a href="#panel">panel</a></td><td data-label="status"><span class="chip chip--prototype">prototype</span></td></tr>
+<tr><td data-label="tool">GitHub Copilot (VS Code)</td><td data-label="meter">–</td><td data-label="status"><span class="chip chip--planned">planned (API limited)</span></td></tr>
+<tr><td data-label="tool">Devin</td><td data-label="meter">–</td><td data-label="status"><span class="chip chip--planned">planned</span></td></tr>
+<tr><td data-label="tool">Other VS Code agents</td><td data-label="meter">–</td><td data-label="status"><span class="chip chip--planned">planned</span></td></tr>
+</tbody></table></section>
+<section class="pane" id="files" aria-labelledby="files-h"><div class="pane__title"><h3 class="pane__name" id="files-h"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file"/></svg>files</h3><span class="pane__rule" aria-hidden="true"></span></div>
+<dl class="ref">
+<dt>~/.gemini/antigravity-cli/settings.json</dt><dd>agy settings. The <code>statusLine</code> entry goes here.</dd>
+<dt>~/.gemini/antigravity-cli/usage-state.json</dt><dd>agy status line state: the last figure per limit, for per-turn deltas. The Antigravity panel reads it as a fallback.</dd>
+<dt>~/.copilot/config.json</dt><dd>Copilot CLI settings (<code>settings.json</code> on some versions).</dd>
+<dt>~/.copilot/usage-quota.json</dt><dd>Optional quota cache the Copilot status line reads.</dd>
+<dt>~/.claude/settings.json</dt><dd>Only needed to run the Claude Code plugin from a clone.</dd>
+<dt>.claude-plugin/marketplace.json</dt><dd>The marketplace entry <code>claude plugin install</code> reads from this repository.</dd>
+</dl></section>
+<section class="pane" id="environment" aria-labelledby="environment-h"><div class="pane__title"><h3 class="pane__name" id="environment-h"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-env"/></svg>environment</h3><span class="pane__rule" aria-hidden="true"></span></div>
+<dl class="ref">
+<dt><span class="dollar" aria-hidden="true">$</span><span>AGENTIC_USAGE_STATE_FILE</span></dt><dd>Where the agy status line keeps its state. Default <code>~/.gemini/antigravity-cli/usage-state.json</code>. The panel reads the same path.</dd>
+<dt><span class="dollar" aria-hidden="true">$</span><span>AGENTIC_USAGE_COPILOT_STATE_FILE</span></dt><dd>Where the Copilot status line keeps its state.</dd>
+<dt><span class="dollar" aria-hidden="true">$</span><span>AGENTIC_USAGE_COPILOT_QUOTA_FILE</span></dt><dd>Path of the Copilot quota cache. Default <code>~/.copilot/usage-quota.json</code>.</dd>
+<dt><span class="dollar" aria-hidden="true">$</span><span>AGENTIC_USAGE_LAYOUT</span></dt><dd>Layout of both status lines: <code>compact</code> (default), <code>text</code>, <code>full</code> or <code>grouped</code>. The <code>--layout</code> argument wins.</dd>
+<dt><span class="dollar" aria-hidden="true">$</span><span>NO_COLOR</span></dt><dd>Set to anything to turn off ANSI colour in both status lines.</dd>
+<dt><span class="dollar" aria-hidden="true">$</span><span>TERM=dumb</span></dt><dd>Same effect as <code>NO_COLOR</code>.</dd>
+<dt><span class="dollar" aria-hidden="true">$</span><span>CLAUDE_CODE_PLUGIN_DIRS</span></dt><dd>Load the Claude Code plugin from a folder instead of the marketplace.</dd>
+</dl></section>
+<section class="pane" id="tests" aria-labelledby="tests-h"><div class="pane__title"><h3 class="pane__name" id="tests-h"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-test"/></svg>tests</h3><span class="pane__rule" aria-hidden="true"></span></div>
+<p>The Node meters have no dependencies. Run their tests from the repository root:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="test command"><pre class="cmd__pre" id="tests-cmd"><code><span class="prompt" aria-hidden="true">$ </span>node --test shared/*.test.mjs antigravity/*/*.test.mjs copilot/*/*.test.mjs</code></pre><button class="copy needs-js" type="button" data-copy="tests-cmd" aria-label="Copy test command"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span><kbd class="hint">y</kbd></button></div></div>
+<p>The Claude Code plugin has its own:</p>
+<div class="codeblk"><div class="cmd" role="group" aria-label="plugin test commands"><pre class="cmd__pre" id="tests-plugin"><code><span class="prompt" aria-hidden="true">$ </span>claude plugin test claude-code/usage-meter
+<span class="prompt" aria-hidden="true">$ </span>claude plugin validate claude-code/usage-meter</code></pre><button class="copy needs-js" type="button" data-copy="tests-plugin" aria-label="Copy plugin test commands"><svg class="icon i-c" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg><svg class="icon i-k" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span class="copy__label">Copy</span></button></div></div>
+</section>
+<section class="pane pane--wide" id="questions" aria-labelledby="questions-h"><div class="pane__title"><h3 class="pane__name" id="questions-h"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-question"/></svg>questions</h3><span class="pane__rule" aria-hidden="true"></span></div>
+<div class="faq">
+<details class="q" id="why-amber"><summary>Why is a dial amber at 45%?</summary><p>Because you’re ahead of the clock. A limit turns amber at 70%, at 10 points ahead of pace, or as soon as your pace would run out before the reset. In <a href="#lab">the pace lab</a>, 45% used two hours into a 5-hour window runs out in about 2h 27m, with 3h left. Load it from <a href="#rules">the rules</a> to see the arithmetic.</p></details>
+<details class="q" id="only-context"><summary>Claude Code shows only the Context dial.</summary><p>The 5-hour and Weekly dials need the limit figures Claude Code reports for subscription plans (Pro, Max). With an API key there are no plan limits to show.</p></details>
+<details class="q" id="two-bands"><summary>I see two bands in Claude Code.</summary><p>Both the marketplace install and a clone loaded through <code>CLAUDE_CODE_PLUGIN_DIRS</code> are active. Remove one.</p></details>
+<details class="q" id="network"><summary>Does it send my usage anywhere?</summary><p>The agy and Copilot status lines read the JSON the CLI pipes in, print the meter and write one state file in your home directory; the Copilot README states it makes no network calls. The Antigravity panel also runs <code>agy usage --json</code> on your machine. The Claude Code plugin runs inside Claude Code and reads the figures Claude Code gives it. It’s all in the repository to read.</p></details>
+<details class="q" id="agy-context"><summary>Why is agy’s Context higher than Claude Code’s would be?</summary><p>agy measures context against its auto-compact point, not the full window, so it fills sooner.</p></details>
+<details class="q" id="copilot-vscode"><summary>When will Copilot in VS Code get a meter?</summary><p>When VS Code gives extensions live context-window and quota data. It doesn’t yet.</p></details>
+</div></section>
+<section class="pane pane--wide" id="contributing" aria-labelledby="contributing-h"><div class="pane__title"><h3 class="pane__name" id="contributing-h">contributing</h3><span class="pane__rule" aria-hidden="true"></span></div>
+<p>Each tool gets its own top-level folder (<code>claude-code/</code>, <code>antigravity/</code>, <code>copilot/</code>, <code>devin/</code>); code that two status lines share lives in <code>shared/</code>; this page lives in <code>docs/</code>. <a href="https://github.com/arbitrarybytes/agentic-usage/blob/main/AGENTS.md">AGENTS.md</a> covers the layout and the rules for adding a meter.</p>
+</section>
+</div>
+</div></section>
+</main>
 
-                <div class="callout callout--tip">
-                  <span class="callout__title">Tip — Windows paths</span>
-                  <p>Use forward slashes in the <code>args</code> path, such as <code>C:/path/to/agentic-usage/antigravity/panel/server.mjs</code>. If placing under <code>~/.gemini/config/plugins/usage-meter-panel</code>, symlink the folder from your clone.</p>
-                </div>
-              </div>
-            </li>
+<footer class="foot">
+  <div class="foot__in">
+    <span class="foot__brand"><svg class="mark" viewBox="4 7 24 17" width="24" height="17" aria-hidden="true" focusable="false"><g fill="none" stroke-width="4"><path d="M6.02 21.3A10 10 0 0 1 10.41 13.71" style="stroke:var(--green-fill)"/><path d="M11.62 13.01A10 10 0 0 1 20.38 13.01" style="stroke:var(--amber-fill)"/><path d="M21.59 13.71A10 10 0 0 1 25.98 21.3" style="stroke:var(--red-fill)"/></g><path d="M17.99 17.41 21.56 9.15" style="stroke:var(--tick)" stroke-width="2.5" stroke-linecap="round"/></svg>Agentic Usage Meter</span>
+    <a href="https://github.com/arbitrarybytes/agentic-usage"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-github"/></svg>Source on GitHub</a>
+    <a href="https://github.com/arbitrarybytes/agentic-usage/blob/main/README.md">README</a>
+    <a href="https://github.com/arbitrarybytes/agentic-usage/issues">Report an issue</a>
+    <p class="foot__fine">Figures on this page are examples. Claude Code, Antigravity, GitHub Copilot and Devin are trademarks of their owners; this project isn’t affiliated with them.</p>
+  </div>
+</footer>
 
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">2</span>
-              <div class="step-content">
-                <h3 class="step-title">Verify the panel test suite</h3>
-                <p class="step-prose">Run the built-in Node test runner to confirm snapshot parsing, UI bundling, and MCP JSON-RPC responses.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">POWERSHELL</span>
-                    <button class="copy-btn" type="button" aria-label="Copy panel test command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-cmd">node</span> --test antigravity/panel/panel.test.mjs</code></pre>
-                </div>
-
-                <div class="callout callout--note">
-                  <span class="callout__title">Note — Prototype data sources</span>
-                  <p>Live figures read from <code>agy usage --json</code> when available or fall back to <code>~/.gemini/antigravity-cli/usage-state.json</code> (overridable via <code>AGENTIC_USAGE_STATE_FILE</code>).</p>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-
-        <div class="tab-panel" id="panel-copilot" role="tabpanel" aria-labelledby="tab-copilot" hidden>
-          <ol class="steps-list">
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">1</span>
-              <div class="step-content">
-                <h3 class="step-title">Enable experimental status line support</h3>
-                <p class="step-prose">GitHub Copilot CLI gates custom status lines behind an experimental flag. Enable <code>"experimental": true</code> in your Copilot CLI configuration before registering a custom status line command.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">JSON</span>
-                    <button class="copy-btn" type="button" aria-label="Copy Copilot experimental config JSON">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code>{
-  <span class="tok-key">"experimental"</span>: <span class="tok-bool">true</span>,
-  <span class="tok-key">"statusLine"</span>: {
-    <span class="tok-key">"type"</span>: <span class="tok-str">"command"</span>,
-    <span class="tok-key">"command"</span>: <span class="tok-str">"node /absolute/path/to/agentic-usage/copilot/statusline/statusline.mjs"</span>
-  }
-}</code></pre>
-                </div>
-
-                <div class="callout callout--info">
-                  <span class="callout__title">Info — Experimental flag</span>
-                  <p>Because custom status lines in Copilot CLI require <code>"experimental": true</code>, flag names and payload fields can evolve between CLI releases.</p>
-                </div>
-              </div>
-            </li>
-
-            <li class="step-card">
-              <span class="step-num" aria-hidden="true">2</span>
-              <div class="step-content">
-                <h3 class="step-title">Optional: inspect monthly premium request quota</h3>
-                <p class="step-prose">Context usage comes straight from the CLI session. Monthly premium request quota is optional and relies on a cached lookup from GitHub's internal endpoint via <code>gh api</code>.</p>
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">SHELL</span>
-                    <button class="copy-btn" type="button" aria-label="Copy gh api command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-comment"># Requires an authenticated GitHub CLI session</span>
-<span class="tok-cmd">gh</span> api copilot_internal/user &gt; ~/.copilot/usage-quota.json</code></pre>
-                </div>
-
-                <div class="code-block">
-                  <div class="code-block__head">
-                    <span class="lang-badge">POWERSHELL</span>
-                    <button class="copy-btn" type="button" aria-label="Copy PowerShell gh api cache command">
-                      <svg class="copy-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <rect x="9" y="9" width="13" height="13" rx="2"/>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-                      </svg>
-                      <svg class="check-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                      <span class="copy-label">Copy</span>
-                    </button>
-                  </div>
-                  <pre class="code-block__pre"><code><span class="tok-cmd">gh</span> api copilot_internal/user | Set-Content -Encoding utf8 <span class="tok-str">"$HOME/.copilot/usage-quota.json"</span></code></pre>
-                </div>
-
-                <div class="callout callout--note">
-                  <span class="callout__title">Note — Offline cache &amp; API caveat</span>
-                  <p>The <code>copilot_internal/user</code> endpoint is undocumented and may change without notice. Avoid polling it on every render—cache responses in <code>~/.copilot/usage-quota.json</code> (override with <code>AGENTIC_USAGE_COPILOT_QUOTA_FILE</code>) and the status line falls back cleanly to Context + session <code>cost.total_premium_requests</code> when no monthly quota is available.</p>
-                </div>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="preview">
-      <div class="container">
-        <div class="section-head">
-          <p class="section-kicker">In Action</p>
-          <h2 class="section-title">Rendered band previews</h2>
-          <p class="section-desc">Actual Claude Code <code>usage-meter</code> band renders shown with example figures in both light and dark editor themes.</p>
-        </div>
-
-        <div class="preview-controls">
-          <div class="segmented" role="group" aria-label="Screenshot theme">
-            <button class="segmented__btn is-active" type="button" data-preview="dark" aria-pressed="true">Dark theme</button>
-            <button class="segmented__btn" type="button" data-preview="light" aria-pressed="false">Light theme</button>
-          </div>
-        </div>
-
-        <figure class="preview-frame">
-          <div class="preview-frame__chrome">
-            <span class="terminal-dot" aria-hidden="true"></span>
-            <span class="terminal-dot" aria-hidden="true"></span>
-            <span class="terminal-dot" aria-hidden="true"></span>
-            <span class="preview-frame__title" id="preview-filename">docs/images/band-dark.png</span>
-          </div>
-          <div class="preview-frame__body">
-            <img class="preview-img" id="preview-dark" src="images/band-dark.png" alt="Claude Code usage-meter band rendered in a dark theme showing example figures for Context, 5-hour, and Weekly dials">
-            <img class="preview-img" id="preview-light" src="images/band-light.png" alt="Claude Code usage-meter band rendered in a light theme showing example figures for Context, 5-hour, and Weekly dials" hidden>
-          </div>
-          <figcaption class="preview-frame__caption">
-            Example figures only — grey tick marks window progress; amber/red captions warn when current pace runs out before reset.
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <span class="brand-name">Agentic Usage</span>
-        <span class="footer-note">Open source · No telemetry · Example figures shown</span>
-      </div>
-      <div class="footer-links">
-        <a href="https://github.com/arbitrarybytes/agentic-usage" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/arbitrarybytes/agentic-usage/blob/main/README.md" target="_blank" rel="noopener noreferrer">README.md</a>
-        <a href="https://github.com/arbitrarybytes/agentic-usage/blob/main/AGENTS.md" target="_blank" rel="noopener noreferrer">AGENTS.md</a>
-      </div>
+<aside class="pin" id="pin" aria-label="Status line, example figures">
+  <div class="pin__desk">
+    <div class="pin__screen screen" id="pin-screen" aria-hidden="true"><span class="row"><b>Ctx</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">14%</b>   <b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b><span class="dim"> resets in 1h 49m</span><span class="a"> · runs out in ~42m</span></span><span class="row"><b>Week</b> <span class="bar" data-band="green"><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--e">░</i><i class="c c--e">░</i><i class="c c--e">░</i></span> <b class="g">20%</b><span class="dim"> resets in 5d</span></span></div>
+    <div class="pin__side">
+      <p class="pin__as"><span class="pin__as-p">drawn as </span><b id="pin-as">claude-code</b><span class="pin__as-x" id="pin-as-x" hidden> (the panel reads the same state)</span></p>
+      <p class="pin__msg" id="pin-msg" aria-hidden="true">example</p>
     </div>
-  </footer>
+    <button class="pin__keys needs-js" type="button" aria-haspopup="dialog" aria-controls="keys"><kbd>?</kbd><span class="pin__keys-t"> keys</span></button>
+  </div>
+  <button class="pin__open needs-js" type="button" aria-expanded="false" aria-controls="sheet" aria-label="Status line, example figures. Show all dials"><span class="pin__focus screen" id="pin-focus" aria-hidden="true"><span class="row"><b>5h</b> <span class="bar" data-band="amber"><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--f">█</i><i class="c c--t">┃</i><i class="c c--f">█</i></span> <b class="a">82%</b><span class="dim"> resets in 1h 49m</span><span class="a"> · runs out </span>…</span></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-up"/></svg></button>
+  <p class="sr-only" id="pin-sr">Status line, example figures, as claude-code draws it. Context 14%. 5-hour limit 82% used, resets in 1 hour 49 minutes, runs out in about 42 minutes. Weekly limit 20% used, resets in 5 days.</p>
+</aside>
+<div class="sheet__scrim" id="sheet-scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div class="sheet__head"><h2 id="sheet-title">Status line</h2><button class="sheet__close" type="button" aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></div>
+  <div class="sheet__body"><div class="screen" id="sheet-screen" aria-hidden="true"></div></div>
+  <p class="sheet__as">drawn as <span id="sheet-as">claude-code</span>. Example figures.</p>
+  <div class="sheet__btns"><button class="btn btn--primary" id="sheet-run" type="button"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-turn"/></svg><span>Run a turn</span></button><button class="btn" id="sheet-lab" type="button">Open the pace lab</button></div>
+</div>
+<dialog class="palette" id="palette" aria-labelledby="palette-title">
+  <h2 class="sr-only" id="palette-title">Go to or run</h2>
+  <div class="palette__field">
+    <span class="palette__prompt" aria-hidden="true">:</span>
+    <input id="palette-input" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" aria-activedescendant="" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type a tool, a section or a command">
+    <button type="button" class="palette__close" data-close aria-label="Close"><kbd class="hint">Esc</kbd><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+  </div>
+  <ul id="palette-list" role="listbox" aria-label="Results"></ul>
+  <p class="palette__empty" id="palette-empty" role="status" hidden></p>
+</dialog>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <div class="keys__head"><h2 id="keys-title">Keys</h2><button type="button" class="keys__close" data-close aria-label="Close"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></div>
+  <table>
+    <tbody>
+      <tr><th scope="row"><kbd>0</kbd>–<kbd>5</kbd></th><td>Open a window: 0 meter, 1 claude-code, 2 agy, 3 copilot, 4 panel, 5 ref</td></tr>
+      <tr><th scope="row"><kbd>[</kbd> <kbd>]</kbd></th><td>Previous or next window</td></tr>
+      <tr><th scope="row"><kbd data-mod>Ctrl K</kbd> <kbd>:</kbd> <kbd>/</kbd></th><td>Go to anything (palette)</td></tr>
+      <tr><th scope="row"><kbd>y</kbd></th><td>Copy this window’s main command</td></tr>
+      <tr><th scope="row"><kbd>r</kbd></th><td>Run a turn in the pace lab</td></tr>
+      <tr><th scope="row"><kbd>t</kbd></th><td>Cycle theme: system, light, dark</td></tr>
+      <tr><th scope="row"><kbd>?</kbd></th><td>This list</td></tr>
+      <tr><th scope="row"><kbd>Esc</kbd></th><td>Close</td></tr>
+    </tbody>
+  </table>
+  <p class="keys__fine">Keys are ignored while you type in a field.</p>
+</dialog>
+<p id="announce" class="sr-only" role="status" aria-live="polite"></p>
 </body>
 </html>

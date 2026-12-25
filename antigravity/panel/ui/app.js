@@ -150,7 +150,7 @@
       alertEl.className = severe ? 'alert-banner band-red' : 'alert-banner'
       alertEl.textContent = warnings
         .map(d => `${d.label} at ${d.percent}%${d.caption ? ` — ${d.caption}` : ''}`)
-        .join(' · ')
+        .join('; ')
     } else {
       alertEl.hidden = true
     }
@@ -239,7 +239,7 @@
         updatedAt: new Date().toISOString(),
         dials: [
           { id: 'context', label: 'Context', percent: 14, band: 'green', caption: 'Preview mode', isWarning: false },
-          { id: 'gemini-5h', label: '5-hour', percent: 82, pace: 63, band: 'amber', caption: 'out in 42m (+3%)', isWarning: true },
+          { id: 'gemini-5h', label: '5-hour', percent: 82, pace: 63, band: 'amber', caption: 'resets in 1h 50m · runs out in ~42m (+3%)', isWarning: true },
           { id: 'gemini-weekly', label: 'Weekly', percent: 20, pace: 29, band: 'green', caption: 'resets in 5d', isWarning: false },
         ],
       })

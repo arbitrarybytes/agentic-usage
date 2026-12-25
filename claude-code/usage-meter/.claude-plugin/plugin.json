@@ -1,9 +1,18 @@
 {
   "name": "usage-meter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Always-visible context, 5-hour and weekly usage dials above the Claude Code prompt, with burn-rate alerts.",
   "author": {
     "name": "arbitrarybytes"
   },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "layout": {
+      "type": "string",
+      "title": "Band layout",
+      "description": "compact: one row with small bars. grouped: the limits on one row, with a context bar of the same width above them. full: large bars or gauges with captions. text: one row without bars.",
+      "options": ["compact", "grouped", "full", "text"],
+      "default": "compact"
+    }
+  }
 }

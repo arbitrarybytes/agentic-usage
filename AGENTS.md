@@ -13,9 +13,8 @@ antigravity/panel/                the Antigravity App aux_pane MCP App prototype
 copilot/statusline/               the GitHub Copilot CLI status line: a Node script, no dependencies
 shared/                           code the terminal meters share: bands, durations, deltas, drawing, state file I/O
 devin/, vscode/                   future meters, one folder per tool
-docs/                             the landing page (index.html, app.js, styles.css), deployed to GitHub Pages
+docs/                             the landing page (index.html, app.js, styles.css): GitHub Pages serves it from main /docs
 docs/images/                      screenshots and renders the README and landing page show
-.github/workflows/pages.yml       deploys docs/ to GitHub Pages on a push to main that touches it
 ```
 
 - A new Claude Code plugin needs an entry in `.claude-plugin/marketplace.json`
@@ -40,6 +39,19 @@ them the same way:
 
 Colour bands: green below 70%, amber from 70% or 10 points ahead of pace, red
 from 90%.
+
+One term for one thing in every meter's text:
+
+- `resets in …` is the time until the limit's window resets. It shows whenever
+  the reset time is known.
+- `runs out in ~…` is the estimate from the usage so far. It is
+  added beside the reset time, never in place of it.
+- `limit reached` is 100%.
+
+Every meter has the same four layouts: `compact` (the default, one row with
+small bars), `full` (large bars or gauges with captions), `text` (one row
+without bars) and `grouped` (the limits on one row, and above them a context
+bar as wide as that row).
 
 ## Claude Code plugins
 

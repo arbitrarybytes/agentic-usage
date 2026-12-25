@@ -16,7 +16,14 @@ tool's own UI and warns you before a run burns through your limits.
 
 ## Claude Code: usage-meter
 
-A band above the prompt box with three dials:
+A band above the prompt box with three dials. By default it takes one row:
+
+```text
+Ctx █░░░░ 13%   5h ███┃█ 82% resets in 1h 50m · runs out in ~42m   Week █┃░░░ 20% resets in 5d
+```
+
+The `full` layout draws larger dials. These screenshots show the `full` layout
+with its earlier caption text:
 
 ![usage-meter in a light theme](docs/images/band-light.png)
 ![usage-meter in a dark theme](docs/images/band-dark.png)
@@ -25,8 +32,10 @@ A band above the prompt box with three dials:
 - **5-hour** and **Weekly**: how much of each plan limit you've used.
   - The grey tick marks how far through the window you are. Segments past the
     tick mean you're using the limit faster than the clock.
-  - The caption says when the limit resets, or `out in …` (amber or red) if
-    your current pace runs out before then.
+  - `resets in …` is the time until the limit's window resets. It does not
+    depend on your usage.
+  - `runs out in ~…` (amber or red) is an estimate from your
+    usage so far. It shows only if the limit would run out before the reset.
 - **Colours**: green below 70%, amber from 70% (or when you're 10 points ahead
   of pace), red from 90%.
 
@@ -69,8 +78,12 @@ prompt:
 /plugin install usage-meter --marketplace arbitrarybytes/agentic-usage
 ```
 
-The VS Code panel and the desktop app draw the dials as graphics. A terminal
-session draws the same figures as two rows of text bars.
+The band has four layouts: `compact` (the default, one row with small bars),
+`full` (large bars or gauges with captions), `text` (one row without bars) and
+`grouped` (the limits on one row, and above them a context bar as wide as that
+row).
+To change the layout, type `/config` and set **Band layout**. The
+[plugin README](claude-code/usage-meter/README.md#layouts) shows each layout.
 
 ### Run it from a clone instead
 
@@ -97,13 +110,14 @@ claude plugin uninstall usage-meter
 
 ## Antigravity CLI: status line
 
-The same three dials in the Antigravity CLI's status line, as two rows of text
-bars:
+The same three dials in the Antigravity CLI's status line. By default it takes
+one row:
 
 ```text
-Context ██░░░░░░░░  14%   5-hour  ██████┃██░  82%   Weekly  ██┃░░░░░░░  20%
-Gemini 4 Argon (Medium)   out in 42m                resets in 5d
+Ctx █░░░░ 14%   5h ███┃█ 82% resets in 1h 50m · runs out in ~42m   Week █┃░░░ 20% resets in 5d
 ```
+
+This screenshot shows the `full` layout with its earlier caption text:
 
 <img width="1591" height="621" alt="usage-meter status line in the Antigravity CLI, with Context, 5-hour and Weekly bars" src="https://github.com/user-attachments/assets/cdd05060-c261-4cf5-acbf-827b79e7dc05" />
 
@@ -112,11 +126,14 @@ Gemini 4 Argon (Medium)   out in 42m                resets in 5d
   auto-compact point, so it fills sooner than the window size suggests.
 - **5-hour** and **Weekly**: the quota for the model you're on. Gemini models
   draw on agy's Gemini buckets, other models on its third-party buckets.
-- The tick, the `out in …` caption and the colours work as in the Claude Code
-  meter. In a terminal narrower than about 75 columns, each dial gets its own row.
-- **Per-turn deltas**: when a limit jumps by at least 0.5 points, its caption
-  appends the change (for example, `out in 42m (+3%)`) for 5 minutes across
-  redraws. A long caption is shortened before the delta is. State is kept in
+- The tick and the colours work as in the Claude Code meter.
+- `resets in …` is the time until the limit's window resets. It does not depend
+  on your usage.
+- `runs out in ~…` is an estimate from your usage so far. It shows
+  only if the limit would run out before the reset.
+- **Per-turn deltas**: when a limit jumps by at least 0.5 points, the meter
+  shows the change (for example, `82% (+3%)`) for 5 minutes across redraws.
+  Rises less than 2 minutes apart add up. State is kept in
   `~/.gemini/antigravity-cli/usage-state.json` (override with
   `AGENTIC_USAGE_STATE_FILE`). A figure saved more than an hour ago isn't
   compared against, so the first redraw after a break doesn't show the whole
@@ -124,7 +141,50 @@ Gemini 4 Argon (Medium)   out in 42m                resets in 5d
 - `NO_COLOR` or `TERM=dumb` turns off the ANSI colours.
 
 There are no toasts: agy gives a status line no way to raise one, so the
-warnings are in the captions and colours.
+warnings are in the text and colours.
+
+### Layouts
+
+`compact` is the default. It draws one row with small bars:
+
+```text
+Ctx █░░░░ 14%   5h ███┃█ 82% resets in 1h 50m · runs out in ~42m   Week █┃░░░ 20% resets in 5d
+```
+
+`text` draws one row without bars:
+
+```text
+Ctx 14% · 5h 82%, resets in 1h 50m, runs out in ~42m · Week 20%, resets in 5d
+```
+
+`full` draws two rows: large bars, then captions:
+
+```text
+Context ██░░░░░░░░  14%   5-hour  ██████┃██░  82%                            Weekly  ██┃░░░░░░░  20%
+Gemini 4 Argon (Medium)   resets in 1h 50m · runs out in ~42m   resets in 5d
+```
+
+`grouped` draws the limits as `compact` does. Above them it draws one context
+bar. The context row is as wide as the widest row of the limits. The bar has at
+least 5 cells and no pace tick:
+
+```text
+Ctx ██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 14%
+5h ███┃█ 82% resets in 1h 50m · runs out in ~42m   Week █┃░░░ 20% resets in 5d
+```
+
+With no limit figures, `grouped` draws the context dial as `compact` does.
+
+To choose a layout, add `--layout=compact`, `--layout=text`,
+`--layout=full` or `--layout=grouped` to the status line command:
+
+```json
+"command": "node /absolute/path/to/agentic-usage/antigravity/statusline/statusline.mjs --layout=full"
+```
+
+You can also set the `AGENTIC_USAGE_LAYOUT` environment variable to the layout
+name before you start agy. The `--layout` argument wins over the variable. An
+unknown name gives `compact`.
 
 ### Set it up
 
@@ -148,7 +208,7 @@ recent Antigravity CLI.
    On Windows, write the path with forward slashes and no quotes, such as
    `node C:/path/to/agentic-usage/antigravity/statusline/statusline.mjs`:
    agy runs it with `cmd /c`.
-3. Start `agy`. The bars appear once agy reports its first figures.
+3. Start `agy`. The meter appears once agy reports its first figures.
 
 To keep agy's own status bar as well, add `"stack_with_default": true` to the
 `statusLine` object, and the meter shows below it. `/statusline off` and
@@ -161,7 +221,9 @@ delete the `statusLine` block.
 
 A zero-dependency MCP App prototype in [`antigravity/panel/`](antigravity/panel/)
 that renders the Context, 5-hour, and Weekly dials as SVG gauges in the
-Antigravity side pane (`aux_pane`) or global sidebar.
+Antigravity side pane (`aux_pane`) or global sidebar. Under each gauge, it
+shows the same `resets in …` and `runs out in ~…` text as the
+status line.
 
 It tries `agy usage --json` first and falls back to the status line's state
 file (`AGENTIC_USAGE_STATE_FILE` or
@@ -195,9 +257,18 @@ A zero-dependency Node.js 18+ ESM status line in
 [`copilot/statusline/`](copilot/statusline/) for the GitHub Copilot CLI:
 
 ```text
-Context ██░░░░░░░░  18%   Premium ██████┃██░  82%   Chat    ██┃░░░░░░░  20%
-Claude Sonnet 4.5         out in 42m (+3%)          resets in 14d
+Ctx █░░░░ 18%   Prem ███┃█ 82% resets in 10d · runs out in ~4d 9h   Chat █░┃░░ 20% resets in 14d
 ```
+
+`resets in …` is the time until the limit's window resets. `runs out in ~…`
+is an estimate from your usage so far. It shows only if the limit
+would run out before the reset.
+
+The meter has four layouts: `compact` (the default), `text`, `full` and
+`grouped` (the limits on one row, and above them a context bar as wide as that
+row). To choose one, add `--layout=<name>` to the status line command, or set
+`AGENTIC_USAGE_LAYOUT`. The
+[status line README](copilot/statusline/README.md#layouts) shows each layout.
 
 Because Copilot CLI does not always include quota limits directly in its
 status-line payload, the meter uses a 3-tier offline strategy:
@@ -206,7 +277,7 @@ status-line payload, the meter uses a 3-tier offline strategy:
 2. **Local quota cache**: reads optional `~/.copilot/usage-quota.json`
    (override with `AGENTIC_USAGE_COPILOT_QUOTA_FILE`).
 3. **Session fallback**: when neither is available, shows session
-   `cost.total_premium_requests` alongside Context and model info.
+   `cost.total_premium_requests` on the Context dial.
 
 Per-turn deltas are tracked across redraws, as in the agy status line
 (override state location with `AGENTIC_USAGE_COPILOT_STATE_FILE`). `NO_COLOR`

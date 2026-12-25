@@ -3,7 +3,9 @@
 // match the Claude Code and Antigravity CLI meters.
 
 import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { accessSync, constants, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { posix, win32 } from 'node:path'
 
 import {
   captionWithDelta,
@@ -15,21 +17,91 @@ import {
 } from '../statusline/meter.mjs'
 import { readState, resolveStateFile, writeState } from '../statusline/state.mjs'
 
-const execFileAsync = promisify(execFile)
+/** True when `file` is a file this user can run. */
+function isExecutableFile(file) {
+  try {
+    if (!statSync(file).isFile()) return false
+    accessSync(file, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The absolute path of `agy` on `PATH`, or `null`. Empty and relative entries
+ * are skipped, so the working folder is never searched: Windows would search
+ * it first and could run a file planted there.
+ */
+export function resolveAgy(env, platform, isFile = isExecutableFile) {
+  const isWin = platform === 'win32'
+  const paths = isWin ? win32 : posix
+  // Windows variable names ignore case (`Path`, `PATH`).
+  const read = name => (isWin ? env[Object.keys(env).find(k => k.toUpperCase() === name)] : env[name])
+  const exts = isWin ? (read('PATHEXT') || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean) : ['']
+
+  for (const raw of String(read('PATH') ?? '').split(paths.delimiter)) {
+    const dir = isWin ? raw.replaceAll('"', '') : raw
+    // `\dir` and `C:dir` depend on the current drive, so they count as relative.
+    if (!(isWin ? /^([a-z]:[\\/]|\\\\)/i.test(dir) : paths.isAbsolute(dir))) continue
+    for (const ext of exts) {
+      const file = paths.join(dir, `agy${ext.toLowerCase()}`)
+      if (isFile(file)) return file
+    }
+  }
+  return null
+}
+
+/** Kills the child; on Windows its whole tree, since a shell's children outlive it. */
+function killTree(child) {
+  if (process.platform !== 'win32') {
+    child.kill()
+    return
+  }
+  const taskkill = win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe')
+  execFile(taskkill, ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }, error => {
+    if (error) child.kill()
+  })
+}
+
+/**
+ * Runs the absolute path `file` from the home folder and resolves to its
+ * stdout, or `null` on failure or timeout. `args` must be plain words: a
+ * `.cmd` or `.bat` file needs a shell, which gets them unquoted.
+ */
+export function runCommand(file, args, { timeoutMs = 15000 } = {}) {
+  return new Promise(resolve => {
+    try {
+      const shell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(file)
+      let timer
+      const child = execFile(
+        shell ? [`"${file}"`, ...args].join(' ') : file,
+        shell ? [] : args,
+        { cwd: homedir(), shell, windowsHide: true, maxBuffer: 512 * 1024 },
+        (error, stdout) => {
+          clearTimeout(timer)
+          resolve(error ? null : String(stdout))
+        },
+      )
+      timer = setTimeout(() => {
+        killTree(child)
+        resolve(null)
+      }, timeoutMs)
+    } catch {
+      resolve(null)
+    }
+  })
+}
 
 /**
  * Attempts to read JSON usage data from `agy usage --json`.
  * Returns `null` if `agy` is missing, times out, fails, or returns non-JSON.
  */
-async function probeAgyUsage({ timeoutMs = 15000 } = {}) {
+async function probeAgyUsage({ timeoutMs } = {}) {
   try {
-    const isWin = process.platform === 'win32'
-    const { stdout } = await execFileAsync('agy', ['usage', '--json'], {
-      timeout: timeoutMs,
-      windowsHide: true,
-      shell: isWin,
-      maxBuffer: 512 * 1024,
-    })
+    const agy = resolveAgy(process.env, process.platform)
+    if (agy === null) return null
+    const stdout = await runCommand(agy, ['usage', '--json'], { timeoutMs })
     const trimmed = String(stdout ?? '').trim()
     if (trimmed === '') return null
     const parsed = JSON.parse(trimmed)
@@ -114,10 +186,11 @@ export async function getUsageSnapshot({
   nowMs,
   cliProbe = probeAgyUsage,
 } = {}) {
+  const payload = allowCli ? normalizeCliPayload(await cliProbe()) : null
+  // Read only now: the status line may have saved a newer state during the probe.
   const prevState = readState(stateFile)
 
   if (allowCli) {
-    const payload = normalizeCliPayload(await cliProbe())
     const now = nowMs ?? Date.now()
     if (payload) {
       const explicitModel = hasModelInfo(payload.model)

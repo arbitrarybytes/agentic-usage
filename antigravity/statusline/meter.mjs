@@ -3,7 +3,7 @@
 // payload field is treated as optional. Bands, deltas and drawing are shared
 // with the other meters, in shared/meter.mjs.
 
-import { bandOf, duration, isNumber } from '../../shared/meter.mjs'
+import { contextDial, isNumber, limitDialOf } from '../../shared/meter.mjs'
 
 export {
   AHEAD_AMBER,
@@ -17,6 +17,7 @@ export {
   formatDelta,
   MIN_DELTA,
   render,
+  resolveLayout,
   STALE_STATE_MS,
 } from '../../shared/meter.mjs'
 
@@ -49,68 +50,28 @@ export function remainingOf(status, nowMs) {
   return undefined
 }
 
+/** The label the one-row layouts write. */
+export function shortLabelOf(bucket) {
+  if (/(^|-)5h$/.test(bucket)) return '5h'
+  if (/(^|-)weekly$/.test(bucket)) return 'Week'
+
+  return bucket
+}
+
 /** One plan-limit dial from a quota bucket, or undefined if it can't be read. */
 export function limitDial(bucket, status, nowMs) {
   if (status === null || typeof status !== 'object' || status.disabled === true) return undefined
   if (!isNumber(status.remaining_fraction)) return undefined
 
-  const used = Math.min(100, Math.max(0, (1 - status.remaining_fraction) * 100))
-  const percent = Math.round(used)
-  const label = labelOf(bucket)
-  const window = windowOf(bucket)
-  const remaining = remainingOf(status, nowMs)
-  const resetAtMs = remaining === undefined ? undefined : nowMs + remaining * 1000
-  const resets = remaining === undefined ? '' : `resets in ${duration(remaining)}`
-
-  if (used >= 100) {
-    return {
-      id: bucket,
-      label,
-      percent,
-      used,
-      ...(resetAtMs !== undefined && { resetAtMs }),
-      band: 'red',
-      caption: resets === '' ? 'limit reached' : `limit reached, ${resets}`,
-      isWarning: true,
-    }
-  }
-
-  if (window === undefined || remaining === undefined) {
-    return {
-      id: bucket,
-      label,
-      percent,
-      used,
-      ...(resetAtMs !== undefined && { resetAtMs }),
-      band: bandOf(percent),
-      caption: resets,
-      isWarning: false,
-    }
-  }
-
-  const elapsed = Math.min(window, Math.max(0, window - remaining))
-  const pace = (elapsed / window) * 100
-  const band = bandOf(percent, pace)
-
-  // Too early in the window, or nothing used: a projection would be noise.
-  if (elapsed >= window * 0.02 && used > 0) {
-    const runsOutIn = ((100 - used) * elapsed) / used
-    if (runsOutIn < remaining) {
-      return {
-        id: bucket,
-        label,
-        percent,
-        used,
-        resetAtMs,
-        pace,
-        band: bandOf(percent, pace, true),
-        caption: `out in ${duration(runsOutIn)}`,
-        isWarning: true,
-      }
-    }
-  }
-
-  return { id: bucket, label, percent, used, resetAtMs, pace, band, caption: resets, isWarning: false }
+  return limitDialOf({
+    id: bucket,
+    label: labelOf(bucket),
+    short: shortLabelOf(bucket),
+    used: Math.min(100, Math.max(0, (1 - status.remaining_fraction) * 100)),
+    remaining: remainingOf(status, nowMs),
+    window: windowOf(bucket),
+    nowMs,
+  })
 }
 
 /**
@@ -132,14 +93,7 @@ export function dialsOf(payload, nowMs) {
   const context = payload.context_window
   if (context && isNumber(context.used_percentage)) {
     const percent = Math.round(Math.min(100, Math.max(0, context.used_percentage)))
-    dials.push({
-      id: 'context',
-      label: 'Context',
-      percent,
-      band: bandOf(percent),
-      caption: payload.model?.display_name ?? '',
-      isWarning: false,
-    })
+    dials.push(contextDial(percent, { detail: payload.model?.display_name }))
   }
 
   return [...dials, ...limitsOf(payload.quota, familyOf(payload.model), nowMs)]

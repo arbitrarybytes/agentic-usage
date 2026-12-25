@@ -16,6 +16,12 @@ Weekly usage dials as graphical SVG gauges inside the Antigravity **side pane**
 | `ui/app.html`, `ui/app.css`, `ui/app.js` | Separate source files (no inline CSS/JS in the repo) implementing the SVG arc gauges and `postMessage` MCP App client |
 | `panel.test.mjs` | Tests, run with `node --test antigravity/panel/panel.test.mjs` |
 
+## Captions
+
+Each gauge shows the same text as the [status line](../statusline/README.md#what-the-text-means).
+`resets in …` is the time until the window resets. `runs out in ~…`
+is an estimate from your usage so far. The panel does not cut the text.
+
 ## Setup
 
 Because `snapshot.mjs` reuses `../statusline/meter.mjs` and
@@ -39,6 +45,13 @@ On Windows, use forward slashes in paths (for example,
 If you install this folder directly under `~/.gemini/config/plugins/usage-meter-panel`,
 symlink the directory from the clone so the relative imports to `../statusline/`
 continue to resolve.
+
+## How the panel runs `agy`
+
+The server searches only the absolute folders in `PATH` for `agy`. It does not
+search its working folder. It runs `agy usage --json` from your home folder.
+The time limit is 15 seconds. On Windows, a timeout stops `agy` and all the
+processes that it started.
 
 ## Standalone UI preview
 

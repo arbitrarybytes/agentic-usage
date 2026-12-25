@@ -5,7 +5,7 @@
 // displays what it prints. Zero network calls, never throws: on empty or
 // malformed input it prints nothing and exits cleanly.
 
-import { colorEnabled, computeDeltas, dialsOf, render } from './meter.mjs'
+import { colorEnabled, computeDeltas, currentQuota, dialsOf, render, resolveLayout } from './meter.mjs'
 import { readQuotaCache, readState, resolveQuotaFile, resolveStateFile, writeState } from './state.mjs'
 
 let input = ''
@@ -23,7 +23,8 @@ process.stdin.on('end', () => {
         (payload.quota !== null && typeof payload.quota === 'object')
 
       if (!hasQuota) {
-        const cache = readQuotaCache(resolveQuotaFile(process.env))
+        const nowMs = Date.now()
+        const cache = currentQuota(readQuotaCache(resolveQuotaFile(process.env), nowMs), nowMs)
         if (cache) {
           payload = {
             ...payload,
@@ -39,7 +40,7 @@ process.stdin.on('end', () => {
         }
       }
 
-      const width = Number.isFinite(payload.terminal_width) ? payload.terminal_width : 80
+      const width = payload.terminal_width > 0 ? payload.terminal_width : 80
       const nowMs = Date.now()
       const stateFile = resolveStateFile(process.env)
       const prevState = readState(stateFile)
@@ -47,7 +48,8 @@ process.stdin.on('end', () => {
       const { dials, nextState, changed } = computeDeltas(rawDials, prevState, nowMs)
 
       if (changed) writeState(stateFile, nextState)
-      out = render(dials, { width, color: colorEnabled(process.env) })
+      const layout = resolveLayout(process.argv.slice(2), process.env)
+      out = render(dials, { width, layout, color: colorEnabled(process.env) })
     }
   } catch {
     out = ''

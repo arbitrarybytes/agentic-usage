@@ -3,13 +3,16 @@
 // with the other meters, in shared/state.mjs. Every I/O error is swallowed so
 // the status line never throws.
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { resolveStateFile as resolveFrom } from '../../shared/state.mjs'
 
 export { readState, writeState } from '../../shared/state.mjs'
+
+/** A quota cache file older than this is no longer current. */
+export const QUOTA_CACHE_MAX_AGE_MS = 24 * 60 * 60_000
 
 /**
  * The state file: `AGENTIC_USAGE_COPILOT_STATE_FILE` when set, else
@@ -47,14 +50,17 @@ export function resolveQuotaFile(env = process.env) {
 
 /**
  * Reads an optional local quota cache JSON file.
- * Returns the parsed object if it contains `quota_snapshots` or `quota`, else `null`.
+ * Returns the parsed object if it contains `quota_snapshots` or `quota` and the
+ * file was written within `QUOTA_CACHE_MAX_AGE_MS`, else `null`.
  */
-export function readQuotaCache(filePath) {
+export function readQuotaCache(filePath, nowMs = Date.now()) {
   if (typeof filePath !== 'string' || filePath === '') return null
 
   try {
-    const raw = readFileSync(filePath, 'utf8')
-    const parsed = JSON.parse(raw)
+    if (nowMs - statSync(filePath).mtimeMs > QUOTA_CACHE_MAX_AGE_MS) return null
+
+    // Windows PowerShell 5.1 writes a byte-order mark, which JSON.parse rejects.
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''))
     if (parsed !== null && typeof parsed === 'object') {
       const hasSnapshots =
         parsed.quota_snapshots !== null && typeof parsed.quota_snapshots === 'object'

@@ -3,7 +3,7 @@
 // directly. Every payload field is treated as optional. Bands, deltas and
 // drawing are shared with the other meters, in shared/meter.mjs.
 
-import { bandOf, clamp, COLUMN, duration, isNumber } from '../../shared/meter.mjs'
+import { clamp, contextDial, isNumber, limitDialOf } from '../../shared/meter.mjs'
 
 export {
   AHEAD_AMBER,
@@ -18,16 +18,24 @@ export {
   GAP,
   MIN_DELTA,
   render,
+  resolveLayout,
   STALE_STATE_MS,
 } from '../../shared/meter.mjs'
 
-/** Default quota window length: 30 days in seconds. */
+/** Window length when there is no reset date to count back from: 30 days. */
 export const MONTH_SECONDS = 30 * 24 * 3600
 
 const BUCKET_LABELS = {
   premium_interactions: 'Premium',
   chat: 'Chat',
   completions: 'Completions',
+}
+
+/** The labels the one-row layouts write; other buckets keep their label. */
+const SHORT_LABELS = {
+  premium_interactions: 'Prem',
+  chat: 'Chat',
+  completions: 'Compl',
 }
 
 const BUCKET_ORDER = ['premium_interactions', 'chat', 'completions']
@@ -41,6 +49,12 @@ export function labelOf(bucket) {
     .replace(/[_-]+/g, ' ')
     .trim()
     .replace(/\b\w/g, ch => ch.toUpperCase())
+}
+
+export function shortLabelOf(bucket) {
+  const key = typeof bucket === 'string' ? bucket.trim() : ''
+
+  return Object.hasOwn(SHORT_LABELS, key) ? SHORT_LABELS[key] : labelOf(bucket)
 }
 
 /** Extracts a short display label from a model string or `{ id, display_name }` object. */
@@ -96,26 +110,78 @@ export function remainingFractionOf(status) {
   return undefined
 }
 
-/** Seconds until a bucket resets, from relative seconds or timestamp strings. */
-export function resetInSecondsOf(status, fallbackResetAt = null, nowMs = Date.now()) {
-  if (status !== null && typeof status === 'object') {
-    if (isNumber(status.reset_in_seconds)) return Math.max(0, status.reset_in_seconds)
-
-    const candidates = [status.reset_time, status.quota_reset_date_utc, status.quota_reset_date]
-    for (const candidate of candidates) {
-      if (typeof candidate === 'string') {
-        const at = Date.parse(candidate)
-        if (!Number.isNaN(at)) return Math.max(0, (at - nowMs) / 1000)
-      }
+/** When a bucket resets, as epoch ms, from its timestamp strings or the fallback. */
+function resetDateOf(status, fallbackResetAt = null) {
+  const candidates = [status?.reset_time, status?.quota_reset_date_utc, status?.quota_reset_date, fallbackResetAt]
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string') {
+      const at = Date.parse(candidate)
+      if (!Number.isNaN(at)) return at
     }
   }
 
-  if (typeof fallbackResetAt === 'string') {
-    const at = Date.parse(fallbackResetAt)
-    if (!Number.isNaN(at)) return Math.max(0, (at - nowMs) / 1000)
+  return undefined
+}
+
+/** Seconds until a bucket resets, from relative seconds or timestamp strings. */
+export function resetInSecondsOf(status, fallbackResetAt = null, nowMs = Date.now()) {
+  if (isNumber(status?.reset_in_seconds)) return Math.max(0, status.reset_in_seconds)
+
+  const at = resetDateOf(status, fallbackResetAt)
+
+  return at === undefined ? undefined : Math.max(0, (at - nowMs) / 1000)
+}
+
+/**
+ * Seconds in the calendar month that ends at `resetMs` (UTC). The day is
+ * clamped, so one month before 31 March is the last day of February. This
+ * assumes the quota resets monthly.
+ */
+function monthEndingAt(resetMs) {
+  const start = new Date(resetMs)
+  const day = start.getUTCDate()
+  // Day 0 of a month is the last day of the month before it.
+  const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 0)).getUTCDate()
+  start.setUTCMonth(start.getUTCMonth() - 1, Math.min(day, lastDay))
+
+  return (resetMs - start.getTime()) / 1000
+}
+
+/**
+ * The quota window in seconds: `window_seconds` when valid, else the month
+ * before the reset date. A reset given as `reset_in_seconds` has no date, so
+ * it gets `MONTH_SECONDS`.
+ */
+function windowOf(status, fallbackResetAt) {
+  if (isNumber(status.window_seconds) && status.window_seconds > 0) return status.window_seconds
+
+  const at = isNumber(status.reset_in_seconds) ? undefined : resetDateOf(status, fallbackResetAt)
+
+  return at === undefined ? MONTH_SECONDS : monthEndingAt(at)
+}
+
+/**
+ * The cached quota that is still current at `nowMs`: null when the cache's own
+ * reset date has passed, else without the buckets whose reset date has passed.
+ */
+export function currentQuota(cache, nowMs) {
+  if (cache === null || typeof cache !== 'object') return null
+
+  const passed = at => at !== undefined && at <= nowMs
+  if (passed(resetDateOf(null, cache.quota_reset_date_utc) ?? resetDateOf(null, cache.quota_reset_date))) {
+    return null
   }
 
-  return undefined
+  const current = { ...cache }
+  for (const key of ['quota_snapshots', 'quota']) {
+    if (cache[key] !== null && typeof cache[key] === 'object') {
+      current[key] = Object.fromEntries(
+        Object.entries(cache[key]).filter(([, status]) => !passed(resetDateOf(status))),
+      )
+    }
+  }
+
+  return current
 }
 
 /** One plan-limit dial from a quota bucket, or undefined if skipped/unreadable. */
@@ -132,87 +198,15 @@ export function limitDial(bucket, status, nowMs = Date.now(), fallbackResetAt = 
   const remainingFraction = remainingFractionOf(status)
   if (remainingFraction === undefined) return undefined
 
-  const used = clamp((1 - remainingFraction) * 100, 0, 100)
-  const percent = Math.round(used)
-  const label = labelOf(bucket)
-  const window = isNumber(status.window_seconds) && status.window_seconds > 0
-    ? status.window_seconds
-    : MONTH_SECONDS
-  const remaining = resetInSecondsOf(status, fallbackResetAt, nowMs)
-  const resetAtMs = remaining === undefined ? undefined : nowMs + remaining * 1000
-  const resets = remaining === undefined ? '' : `resets in ${duration(remaining)}`
-
-  if (used >= 100) {
-    return {
-      id: bucket,
-      label,
-      percent,
-      used,
-      ...(resetAtMs !== undefined && { resetAtMs }),
-      band: 'red',
-      caption: resets === '' ? 'limit reached' : `limit reached, ${resets}`,
-      isWarning: true,
-    }
-  }
-
-  if (remaining === undefined) {
-    return {
-      id: bucket,
-      label,
-      percent,
-      used,
-      band: bandOf(percent),
-      caption: resets,
-      isWarning: false,
-    }
-  }
-
-  const elapsed = Math.min(window, Math.max(0, window - remaining))
-  const pace = (elapsed / window) * 100
-
-  // Too early in the window, or nothing used: a projection would be noise.
-  if (elapsed >= window * 0.02 && used > 0) {
-    const runsOutIn = ((100 - used) * elapsed) / used
-    if (runsOutIn < remaining) {
-      return {
-        id: bucket,
-        label,
-        percent,
-        used,
-        resetAtMs,
-        pace,
-        band: bandOf(percent, pace, true),
-        caption: `out in ${duration(runsOutIn)}`,
-        isWarning: true,
-      }
-    }
-  }
-
-  return {
+  return limitDialOf({
     id: bucket,
-    label,
-    percent,
-    used,
-    resetAtMs,
-    pace,
-    band: bandOf(percent, pace, false),
-    caption: resets,
-    isWarning: false,
-  }
-}
-
-function formatContextCaption(modelLabel, reqText, maxWidth = COLUMN) {
-  if (reqText === '') return modelLabel
-  if (modelLabel === '') return reqText
-
-  const suffix = ` · ${reqText}`
-  const combined = `${modelLabel}${suffix}`
-  if (combined.length <= maxWidth) return combined
-
-  const room = maxWidth - suffix.length
-  if (room >= 2) return `${modelLabel.slice(0, room - 1)}…${suffix}`
-
-  return reqText
+    label: labelOf(bucket),
+    short: shortLabelOf(bucket),
+    used: clamp((1 - remainingFraction) * 100, 0, 100),
+    remaining: resetInSecondsOf(status, fallbackResetAt, nowMs),
+    window: windowOf(status, fallbackResetAt),
+    nowMs,
+  })
 }
 
 function bucketRank(id) {
@@ -223,21 +217,6 @@ function bucketRank(id) {
 /** The dials to draw: context first, then plan-limit buckets in display order. */
 export function dialsOf(payload, nowMs = Date.now()) {
   if (payload === null || typeof payload !== 'object') return []
-
-  const dials = []
-  const modelLabel = modelLabelOf(payload.model)
-  const contextPercent = contextPercentOf(payload.context_window)
-  if (contextPercent !== undefined) {
-    const percent = Math.round(contextPercent)
-    dials.push({
-      id: 'context',
-      label: 'Context',
-      percent,
-      band: bandOf(percent),
-      caption: modelLabel,
-      isWarning: false,
-    })
-  }
 
   const quotaSource =
     payload.quota_snapshots !== null && typeof payload.quota_snapshots === 'object'
@@ -257,20 +236,14 @@ export function dialsOf(payload, nowMs = Date.now()) {
     return diff !== 0 ? diff : a.id.localeCompare(b.id)
   })
 
-  // Session fallback: show total_premium_requests in the Context caption when no quota dials exist.
-  if (
-    limits.length === 0 &&
-    dials.length > 0 &&
-    isNumber(payload.cost?.total_premium_requests) &&
-    payload.cost.total_premium_requests >= 0
-  ) {
-    const count = payload.cost.total_premium_requests
-    const reqText = `${count} ${count === 1 ? 'req' : 'reqs'}`
-    dials[0] = {
-      ...dials[0],
-      caption: formatContextCaption(modelLabel, reqText),
-    }
-  }
+  const contextPercent = contextPercentOf(payload.context_window)
+  if (contextPercent === undefined) return limits
 
-  return [...dials, ...limits]
+  // Session fallback: note total_premium_requests on the context dial when no quota dials exist.
+  const count = payload.cost?.total_premium_requests
+  const note =
+    limits.length === 0 && isNumber(count) && count >= 0 ? `${count} ${count === 1 ? 'req' : 'reqs'}` : undefined
+  const detail = modelLabelOf(payload.model)
+
+  return [contextDial(Math.round(contextPercent), { detail, note }), ...limits]
 }

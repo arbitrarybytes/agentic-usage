@@ -29,7 +29,8 @@ export function resolveStateFile(env, { envVar, homeParts, tmpName }) {
 /** Reads the saved state, or an empty state when it's missing or unreadable. */
 export function readState(filePath) {
   try {
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8'))
+    // Windows PowerShell 5.1 writes a byte-order mark, which JSON.parse rejects.
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''))
     if (
       parsed !== null &&
       typeof parsed === 'object' &&

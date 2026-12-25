@@ -64,8 +64,11 @@ test('a limit burning faster than the clock says when it runs out', () => {
   assert.equal(dial.percent, 82)
   assert.equal(dial.band, 'amber')
   assert.equal(dial.isWarning, true)
-  // 18% left at 82% per 190 minutes: about 42 minutes.
-  assert.equal(dial.caption, 'out in 42m')
+  // 18% left at 82% per 190 minutes: about 42 minutes. The reset time stays.
+  assert.equal(dial.resets, 'resets in 1h 50m')
+  assert.equal(dial.runsOut, 'runs out in ~42m')
+  assert.equal(dial.caption, 'resets in 1h 50m · runs out in ~42m')
+  assert.equal(dial.short, '5h')
   assert.equal(Math.round(dial.pace), 63)
 })
 
@@ -85,7 +88,7 @@ test('colour bands: amber at 70 or 10 ahead of pace, red at 90', () => {
   // 1 day in is 14% of the window; 25% used is 11 points ahead.
   assert.equal(week(25, 6).band, 'amber')
   assert.equal(week(91, 0.5).band, 'red')
-  assert.equal(week(100, 1).caption, 'limit reached, resets in 1d')
+  assert.equal(week(100, 1).caption, 'limit reached · resets in 1d')
 })
 
 test('reset_time stands in when reset_in_seconds is missing', () => {
@@ -118,26 +121,27 @@ test('missing or malformed fields draw nothing rather than fail', () => {
   assert.equal(render([]), '')
 })
 
-test('a wide terminal gets two rows: bars, then captions', () => {
-  const lines = strip(render(dialsOf(PAYLOAD, NOW), { width: 120 })).split('\n')
+test('the full layout in a wide terminal gets two rows: bars, then captions', () => {
+  const lines = strip(render(dialsOf(PAYLOAD, NOW), { width: 120, layout: 'full' })).split('\n')
 
   assert.equal(lines.length, 2)
-  assert.match(lines[0], /^Context ██░░░░░░░░  14% {3}5-hour  ██████┃██░  82% {3}Weekly  ██┃░░░░░░░  20%$/)
-  assert.match(lines[1], /^Gemini 4 Argon \(Medium\) +out in 42m +resets in 5d$/)
+  assert.match(lines[0], /^Context ██░░░░░░░░  14% {3}5-hour  ██████┃██░  82% +Weekly  ██┃░░░░░░░  20%$/)
+  assert.match(lines[1], /^Gemini 4 Argon \(Medium\) {3}resets in 1h 50m · runs out in ~42m {3}resets in 5d$/)
 })
 
-test('a narrow terminal gets one dial to a row, within its width', () => {
-  const lines = strip(render(dialsOf(PAYLOAD, NOW), { width: 50 })).split('\n')
+test('the full layout in a narrow terminal gets one dial to a row, within its width', () => {
+  const lines = strip(render(dialsOf(PAYLOAD, NOW), { width: 50, layout: 'full' })).split('\n')
 
   assert.equal(lines.length, 3)
   for (const line of lines) assert.ok(line.length <= 50, line)
-  assert.match(lines[1], /^5-hour .* 82%  out in 42m$/)
+  assert.match(lines[1], /^5-hour .* 82%  resets 1h 50m · out ~42m$/)
 })
 
 test('colour is ANSI, and off without it', () => {
   const dials = dialsOf(PAYLOAD, NOW)
 
-  assert.match(render(dials, { color: true }), /\x1b\[33;1m 82%/)
+  assert.match(render(dials, { color: true }), /\x1b\[33;1m82%/)
+  assert.match(render(dials, { color: true, layout: 'full' }), /\x1b\[33;1m 82%/)
   assert.doesNotMatch(render(dials, { color: false }), /\x1b/)
 })
 
@@ -151,7 +155,7 @@ test('the script reads stdin and prints the status line, or nothing on bad input
         env: { ...process.env, NO_COLOR: '1', AGENTIC_USAGE_STATE_FILE: stateFile },
       }).toString()
 
-    assert.match(run(JSON.stringify(PAYLOAD)), /^Context /)
+    assert.match(run(JSON.stringify(PAYLOAD)), /^Ctx /)
     assert.equal(run('not json'), '')
     assert.equal(run(''), '')
   } finally {
@@ -178,7 +182,8 @@ test('computeDeltas tracks increases, preserves within TTL, expires, and resets'
 
   assert.equal(second.changed, true)
   assert.equal(Math.round(second.dials[1].delta), 3)
-  assert.match(strip(render(second.dials, { width: 120 })), /out in \S+ \(\+3%\)/)
+  assert.match(strip(render(second.dials, { width: 120 })), /85% \(\+3%\) resets in 1h 49m · runs out in ~\S+/)
+  assert.match(strip(render(second.dials, { width: 120, layout: 'full' })), /runs out in ~\S+ \(\+3%\)/)
 
   // Unchanged call within TTL preserves the delta without rewriting state.
   const third = computeDeltas(dialsOf(higher, NOW + 90_000), second.nextState, NOW + 90_000)
@@ -284,11 +289,10 @@ test('an unchanged bucket refreshes its seenAt at most once a minute', () => {
   assert.equal(Math.round(after.dials[1].delta), 3)
 })
 
-test('the delta tag survives a long caption: the caption is cut, not the tag', () => {
-  const dial = { caption: 'limit reached, resets in 4h 59m', delta: 3 }
-  const fitted = fitCaption(dial, 23)
-  assert.ok(fitted.length <= 23, fitted)
-  assert.match(fitted, / \(\+3%\)$/)
+test('a long caption keeps its reset time, else it is cut and the delta tag kept', () => {
+  const dial = { caption: 'limit reached · resets in 4h 59m', delta: 3 }
+  assert.equal(fitCaption(dial, 23), 'full · resets 4h 59m')
+  assert.equal(fitCaption({ caption: 'out in 34m, a long note', delta: 3 }, 23), 'out in 34m, a lo… (+3%)')
 
   // "resets in" shortens to "resets" before anything is cut.
   assert.equal(fitCaption({ caption: 'resets in 4d 23h', delta: 1.5 }, 23), 'resets 4d 23h (+1.5%)')
@@ -296,14 +300,17 @@ test('the delta tag survives a long caption: the caption is cut, not the tag', (
   assert.equal(fitCaption({ caption: '', delta: 3 }, 23), '(+3%)')
   // Too narrow for both, the tag wins; no delta, plain truncation.
   assert.equal(fitCaption({ caption: 'limit reached', delta: 3 }, 8), '(+3%)')
-  assert.equal(fitCaption({ caption: 'limit reached, resets in 4h 59m' }, 23), 'limit reached, resets …')
+  assert.equal(fitCaption({ caption: 'limit reached · resets in 4h 59m' }, 23), 'full · resets 4h 59m')
 
   const full = {
     ...PAYLOAD,
     quota: { ...PAYLOAD.quota, 'gemini-5h': { remaining_fraction: 0, reset_in_seconds: 4 * HOUR + 59 * 60 } },
   }
   const dials = dialsOf(full, NOW).map(d => (d.id === 'gemini-5h' ? { ...d, delta: 3 } : d))
-  assert.match(strip(render(dials, { width: 120 })), /\(\+3%\)/)
+  // The reset time is whole, so the tag is dropped to make room for it.
+  const out = strip(render(dials, { width: 50, layout: 'full' }))
+  assert.match(out, /full · resets 4h 59m/)
+  assert.doesNotMatch(out, /\(\+3%\)/)
 })
 
 test('colour is off with NO_COLOR or TERM=dumb', () => {
@@ -353,4 +360,25 @@ test('a failed write leaves no temp file behind', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a limit at exactly 100% shows in every layout at every width', () => {
+  for (const reset of [{ reset_in_seconds: 110 * 60 }, {}]) {
+    const full = { remaining_fraction: 0, ...reset }
+    const dials = dialsOf({ ...PAYLOAD, quota: { 'gemini-5h': full, 'gemini-weekly': full } }, NOW)
+    for (const layout of ['compact', 'text', 'full', 'grouped']) {
+      for (let width = 30; width <= 140; width++) {
+        const out = render(dials, { width, layout, color: false })
+        const where = `${layout} ${width}: ${out}`
+        assert.ok(out.includes('100%'), where)
+        assert.match(out, layout === 'full' ? /limit reached|full/ : /limit reached/, where)
+        for (const line of out.split('\n')) assert.ok(line.length <= width, where)
+      }
+    }
+  }
+})
+
+test('a payload with no quota draws the context dial only', () => {
+  const { quota: _quota, ...payload } = PAYLOAD
+  assert.equal(render(dialsOf(payload, NOW), { width: 80, color: false }), 'Ctx █░░░░ 14%')
 })
