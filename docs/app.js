@@ -395,18 +395,16 @@
 
   /* ------------------------------------------------------ new pure functions */
 
-  // One dial of Claude Code's terminal band in the compact, grouped or text layout.
-  // Only grouped shortens the wording, at level 1.
-  function claudeDial(d, layout, isLast, level) {
-    var small = layout !== 'text';
-    var out = [{ text: d.short, tag: small ? 'b' : undefined }, { text: ' ' }];
-    if (small) out.push({ cells: barCells(d, 5), band: d.band }, { text: ' ' });
-    out.push({ text: d.percent + '%', tag: small ? 'b' : undefined, cls: bandCls(d.band) });
-    partsOf(d, layout).forEach(function (part, i) {
-      var sep = layout === 'text' ? ', ' : i === 0 ? ' ' : ' \u00B7 ';
-      out.push({ text: sep + reword(part.text, level), cls: textCls(d, part.isWarning) });
+  // The Claude Code plugin has two layouts: the switchers' other names draw its default one.
+  function claudeLayoutOf(layout) { return layout === 'grouped' ? 'grouped' : 'default'; }
+
+  // One dial of Claude Code's terminal band. Only grouped shortens the wording, at level 1.
+  function claudeDial(d, level) {
+    var out = [{ text: d.short, tag: 'b' }, { text: ' ' }, { cells: barCells(d, 5), band: d.band }, { text: ' ' },
+      { text: d.percent + '%', tag: 'b', cls: bandCls(d.band) }];
+    partsOf(d, 'compact').forEach(function (part, i) {
+      out.push({ text: (i === 0 ? ' ' : ' \u00B7 ') + reword(part.text, level), cls: textCls(d, part.isWarning) });
     });
-    if (layout === 'text' && !isLast) out.push({ text: ' \u00B7', cls: 'dim' });
     return out;
   }
 
@@ -417,7 +415,7 @@
       var row = rows[rows.length - 1];
       if (row.length && segsLen(row) + segsLen([s]) > width) {
         rows.push(row = []);
-        if (s.text) s = { text: s.text.replace(/^ (\u00B7 )?|^, /, ''), tag: s.tag, cls: s.cls };
+        if (s.text) s = { text: s.text.replace(/^ (\u00B7 )?/, ''), tag: s.tag, cls: s.cls };
       }
       row.push(s);
     });
@@ -425,99 +423,100 @@
   }
 
   // Dials side by side, wrapping as an Ink Box does.
-  function claudeRows(dials, cols, layout, level) {
-    var gap = layout === 'text' ? 1 : GAP, packed = [];
-    dials.forEach(function (d, i) {
-      var cell = claudeDial(d, layout, i === dials.length - 1, level), last = packed[packed.length - 1];
-      if (last && segsLen(last) + gap + segsLen(cell) <= cols) last.push.apply(last, [{ text: spaces(gap) }].concat(cell));
+  function claudeRows(dials, cols, level) {
+    var packed = [];
+    dials.forEach(function (d) {
+      var cell = claudeDial(d, level), last = packed[packed.length - 1];
+      if (last && segsLen(last) + GAP + segsLen(cell) <= cols) last.push.apply(last, [{ text: spaces(GAP) }].concat(cell));
       else packed.push(cell);
     });
     return packed.reduce(function (rows, row) { return rows.concat(wrapSegs(row, cols)); }, []);
   }
 
-  // Claude Code's grouped band: the wording shortens when the limits row does not fit,
+  // Claude Code's grouped band, with the context row last: the wording shortens when the limits row does not fit,
   // and a row too wide even so leaves the context row the band's width.
   function claudeGrouped(dials, cols) {
     var context = dials.filter(isContext)[0], limits = dials.filter(isLimit);
     function widthAt(level) {
-      return limits.reduce(function (n, d) { return n + segsLen(claudeDial(d, 'grouped', true, level)); }, GAP * Math.max(0, limits.length - 1));
+      return limits.reduce(function (n, d) { return n + segsLen(claudeDial(d, level)); }, GAP * Math.max(0, limits.length - 1));
     }
     var level = widthAt(0) <= cols ? 0 : 1;
-    var rows = claudeRows(limits, cols, 'grouped', level);
+    var rows = claudeRows(limits, cols, level);
     if (!context) return rows;
-    return [clip(contextRow(context, limits.length ? Math.min(cols, widthAt(level)) : 0), cols)].concat(rows);
+    return rows.concat([clip(contextRow(context, limits.length ? Math.min(cols, widthAt(level)) : 0), cols)]);
   }
 
-  // Claude Code's terminal band. In the full layout each dial is a column of head over caption.
+  // Claude Code's terminal band.
   function terminalRows(dials, cols, layout) {
-    if (layout === 'grouped') return claudeGrouped(dials, cols);
-    if (layout !== 'full') return claudeRows(dials, cols, layout);
-    var caps = dials.map(function (d) { return d.caption || ''; });
-    var widths = caps.map(function (c) { return Math.max(COLUMN, c.length); });
-    var lines = [], cur = [], curW = 0;
-    dials.forEach(function (d, i) {
-      var add = widths[i] + (cur.length ? GAP : 0);
-      if (cur.length && curW + add > cols) { lines.push(cur); cur = []; curW = 0; add = widths[i]; }
-      cur.push(i); curW += add;
-    });
-    if (cur.length) lines.push(cur);
-    var rows = [];
-    lines.forEach(function (idxs) {
-      var top = [], bottom = [];
-      idxs.forEach(function (i, k) {
-        var d = dials[i], w = widths[i], last = k === idxs.length - 1;
-        if (k) { top.push({ text: spaces(GAP) }); bottom.push({ text: spaces(GAP) }); }
-        top.push.apply(top, head(d));
-        if (!last && w > COLUMN) top.push({ text: spaces(w - COLUMN) });
-        var cap = caps[i].length > cols ? truncate(caps[i], cols) : caps[i];
-        bottom.push({ text: cap, cls: textCls(d, d.isWarning) });
-        if (!last) bottom.push({ text: spaces(w - cap.length) });
-      });
-      rows.push(top, bottom);
-    });
-    return rows;
+    return claudeLayoutOf(layout) === 'grouped' ? claudeGrouped(dials, cols) : claudeRows(dials, cols);
   }
 
   // One dial on one row, for the narrow pinned status line.
   function focusRow(d, cols, withDelta, layout, claude) {
     var x = withDelta ? d : Object.assign({}, d, { delta: undefined });
+    if (claude) return clip(claudeDial(x), cols);
     if (layout === 'full') {
       var text = fitCaption(x, Math.max(0, cols - 25));
       return text === '' ? head(x) : head(x).concat([{ text: '  ' }], captionSegs(x, text));
     }
-    return claude ? clip(claudeDial(x, layout, true), cols) : render([x], cols, layout)[0];
+    return render([x], cols, layout)[0];
   }
 
-  // The graphical Claude Code band as markup: level bars (compact), text, or gauges (full).
-  // Every string comes from this script's example figures.
-  function bandHtml(dials, layout) {
-    function span(cls, text) { return '<span class="' + cls + '">' + text + '</span>'; }
-    function level(d) { return '<span class="lvl" data-band="' + d.band + '"><span style="width:' + Math.min(100, d.percent) + '%"></span></span>'; }
-    if (layout === 'grouped') {
-      var context = dials.filter(isContext)[0], limits = dials.filter(isLimit);
-      // With no context or no limits there is nothing to group.
-      if (context && limits.length) {
-        return '<div class="bgroup"><div class="bdial bdial--fill"><b>' + context.label + '</b>' + level(context) +
-          '<b>' + span(bandCls(context.band), context.percent + '%') + '</b></div><div class="bgroup__row">' +
-          bandHtml(limits, 'compact') + '</div></div>';
+  // The radial dial and the flat bar: a port of claude-code/agentic-usage/hooks/gauge.ts.
+  // styles.css holds the colours and the motion.
+  function toneOf(percent) { return percent >= 80 ? 'red' : percent >= 50 ? 'yellow' : 'green'; }
+  function toneParts(percent, shape, startMs) {
+    var lit = Math.min(10, Math.ceil(percent / 10)), out = '';
+    for (var i = 0; i < 10; i++) {
+      out += '<' + shape(i) + ' class="rseg"/>';
+      if (i < lit) {
+        out += '<' + shape(i) + ' class="rseg rseg--' + toneOf(i * 10) + (toneOf(percent) === 'red' && i === lit - 1 ? ' rseg--last' : '') +
+          '" style="--d:' + (startMs + i * 55) + 'ms"/>';
       }
     }
-    return dials.map(function (d, i) {
-      if (layout === 'full') {
-        return '<div class="dial"><svg class="gauge" viewBox="0 0 200 116" width="112" height="65" aria-hidden="true" focusable="false"></svg>' +
-          '<div class="dial__text"><p class="dial__label"></p><p class="dial__cap"></p></div></div>';
-      }
-      var pct = span(bandCls(d.band), d.percent + '%');
-      var parts = partsOf(d, layout).map(function (p, k) {
-        var sep = layout === 'text' ? ', ' : k === 0 ? '' : ' \u00B7 ';
-        return span(textCls(d, p.isWarning), sep + p.text);
+    return out;
+  }
+  function radialAt(degrees, radius) {
+    var a = ((180 + degrees) * Math.PI) / 180;
+    return (50 + radius * Math.cos(a)).toFixed(2) + ' ' + (50 + radius * Math.sin(a)).toFixed(2);
+  }
+  function radialSeg(i) {
+    var from = i * 18 + 1.8, to = (i + 1) * 18 - 1.8;
+    return 'path d="M' + radialAt(from, 47) + 'A47 47 0 0 1 ' + radialAt(to, 47) + 'L' + radialAt(to, 35) + 'A35 35 0 0 0 ' + radialAt(from, 35) + 'Z"';
+  }
+  function radialSvg(d, order) {
+    var pace = d.isFull ? 0 : Math.round((d.pace || 0) / 5) * 5, deg = pace * 1.8;
+    return '<svg class="radial" viewBox="0 0 100 54" width="68" height="37" aria-hidden="true" focusable="false">' +
+      '<g stroke-width="1.4" stroke-linejoin="round">' + toneParts(d.percent, radialSeg, order * 180) + '</g>' +
+      (pace > 0 ? '<path class="radial__tick" d="M' + radialAt(deg, 32) + 'L' + radialAt(deg, 49.5) + '"/>' : '') +
+      '<text class="ink--' + toneOf(d.percent) + '" x="50" y="49.5" text-anchor="middle" font-size="' + (d.percent > 99 ? 20 : 24) + '">' +
+      d.percent + '<tspan font-size="13" dx="1">%</tspan></text></svg>';
+  }
+  function flatBarSvg(percent) {
+    return '<svg class="flatbar" width="100%" height="14" aria-hidden="true" focusable="false"><rect class="flatbar__box" x=".3%" y=".5" width="99.4%" height="13" rx="3"/>' +
+      toneParts(percent, function (i) { return 'rect x="' + (1.8 + i * 9.68).toFixed(2) + '%" y="3" width="9.28%" height="8" rx="1"'; }, 0) + '</svg>';
+  }
+
+  // The graphical Claude Code band as markup. Every string comes from this script's example figures.
+  function bandHtml(dials, layout) {
+    function line(strong, rest, cls) { return '<span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + strong + '</b>' + (rest ? ' <span class="dim">' + rest + '</span>' : '') + '</span>'; }
+    function lines(d) {
+      var out = '', tokens = isContext(d) && d.detail ? d.detail.split(' / ') : null;
+      if (tokens) out += line(tokens[0], '/ ' + tokens[1]);
+      if (d.isFull) out += line('Limit reached', '', 'ink--red');
+      if (d.resets) out += line(d.resets.replace('resets in ', ''), 'to reset');
+      if (d.runsOut) out += line(d.runsOut.replace('runs out in ', ''), 'to limit', 'ink--yellow');
+      return out;
+    }
+    function row(shown) {
+      return shown.map(function (d, i) {
+        return '<div class="rdial"><div class="rdial__face">' + radialSvg(d, i) + '<b class="rdial__name">' + d.label + '</b></div><div class="rdial__lines">' + lines(d) + '</div></div>';
       }).join('');
-      if (layout === 'text') {
-        return '<div class="bdial"><span>' + d.short + ' ' + pct + parts +
-          (i < dials.length - 1 ? span('dim', ' \u00B7') : '') + '</span></div>';
-      }
-      return '<div class="bdial"><b>' + d.label + '</b>' + level(d) + '<b>' + pct + '</b>' + (parts ? '<span>' + parts + '</span>' : '') + '</div>';
-    }).join('');
+    }
+    var context = dials.filter(isContext)[0], limits = dials.filter(isLimit);
+    if (layout === 'default' || !context || !limits.length) return row(dials);
+    return '<div class="rgroup"><div class="rgroup__row">' + row(limits) + '</div><div class="rgroup__context"><b class="rdial__name">' + context.label +
+      ' <span class="ink--' + toneOf(context.percent) + '">' + context.percent + '%</span></b><div class="rgroup__bar">' + flatBarSvg(context.percent) + '</div>' + lines(context) + '</div></div>';
   }
 
   /* ----------------------------------------------------------------- storage */
@@ -879,20 +878,17 @@
     var rows = s === 'claude-code' ? terminalRows(dials, cols, state.layout) : render(dials, cols, state.layout);
     paintRows(screen, rows);
     v.el.classList.add('is-live');
-    if (v.readout) v.readout.textContent = cols + ' columns, ' + state.layout + ' layout: ' + plural(rows.length, 'row');
-    if (v.sr) v.sr.textContent = srFor(SURF[s].name === 'agy' || s === 'panel' ? 'agy status line' : s === 'copilot' ? 'GitHub Copilot CLI status line' : 'Claude Code in a terminal', dials, SURF[s].delta, undefined, state.layout);
+    if (v.readout) v.readout.textContent = cols + ' columns, ' + (s === 'claude-code' ? claudeLayoutOf(state.layout) : state.layout) + ' layout: ' + plural(rows.length, 'row');
+    if (v.sr) v.sr.textContent = srFor(SURF[s].name === 'agy' || s === 'panel' ? 'agy status line' : s === 'copilot' ? 'GitHub Copilot CLI status line' : 'Claude Code in a terminal', dials, SURF[s].delta, undefined, s === 'claude-code' ? 'compact' : state.layout);
     if (opts.landed) landed(screen);
   }
   function paintBand(v, D, opts) {
-    var dials = D('claude-code'), band = $('.band', v.el), layout = state.layout;
+    var dials = D('claude-code'), band = $('.band', v.el), layout = claudeLayoutOf(state.layout);
+    // The segments light up when the layout changes, not at every step of a slider.
+    band.classList.toggle('is-playing', v.bandLayout !== layout);
+    v.bandLayout = layout;
     band.setAttribute('data-layout', layout);
     band.innerHTML = bandHtml(dials, layout);
-    if (layout === 'full') $$('.dial', band).forEach(function (g, i) {
-      var d = dials[i];
-      drawGauge($('svg.gauge', g), d);
-      $('.dial__label', g).textContent = d.label;
-      var cap = $('.dial__cap', g); cap.textContent = d.caption; cap.className = 'dial__cap' + (d.isWarning ? ' is-' + d.band : '');
-    });
     var drv = dials[state.win === '5h' ? 1 : 2], list = $('.toasts__list', v.el), now = toastsFor(drv);
     if (list) {
       var prev = $$('li', list).map(function (li) { return li.textContent; });
@@ -904,7 +900,7 @@
         list.appendChild(li);
       });
     }
-    if (v.sr) v.sr.textContent = srFor('Claude Code band', dials, false, now.length ? 'Toasts: ' + now.join(' ') : 'No toasts for this reading.', state.layout);
+    if (v.sr) v.sr.textContent = srFor('Claude Code band', dials, false, now.length ? 'Toasts: ' + now.join(' ') : 'No toasts for this reading.', 'full');
   }
   function paintPanel(v, D, opts) {
     var dials = D('panel'), cards = $$('.pcard', v.el);
@@ -1004,7 +1000,7 @@
   function initLayout() {
     var radios = $$('input[data-layout-switch]');
     function sync() {
-      radios.forEach(function (r) { r.checked = r.value === state.layout; r.parentNode.classList.toggle('is-checked', r.checked); });
+      radios.forEach(function (r) { r.checked = r.value === (r.name === 'layout-claude-code' ? claudeLayoutOf(state.layout) : state.layout); r.parentNode.classList.toggle('is-checked', r.checked); });
     }
     state.layout = layoutOf(sess.get('aum-layout'));
     radios.forEach(function (r) {
@@ -1014,7 +1010,7 @@
         sess.set('aum-layout', state.layout);
         sync();
         api.model.render({ silent: true });
-        announce('Layout: ' + state.layout);
+        announce('Layout: ' + r.value);
       }));
       r.addEventListener('focus', function () { r.parentNode.classList.add('is-focus'); });
       r.addEventListener('blur', function () { r.parentNode.classList.remove('is-focus'); });
