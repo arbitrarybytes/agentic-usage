@@ -11,6 +11,9 @@ export type Layout = 'full' | 'compact' | 'grouped' | 'text'
 /** One piece of a dial's text; a warning piece takes the band colour. */
 export type Part = { text: string; isWarning: boolean }
 
+/** A line beside a dial: `4h 47m` strong, then `to reset`. */
+export type Line = { strong: string; rest?: string; isWarning?: boolean }
+
 export type Dial = {
   /** Which dial: `context`, or the limit's kind. */
   id: string
@@ -28,6 +31,8 @@ export type Dial = {
   resets?: string
   /** The estimate of when the limit runs out, if before the reset. */
   runsOut?: string
+  /** The dial's text as short lines, each led by the figure to highlight. */
+  lines: Line[]
   /** True at 100% or more. */
   isFull: boolean
   /** Every part of the dial's text in one sentence. */
@@ -281,6 +286,11 @@ export function contextDial(reading: Reading): Dial | undefined {
     percent: context.percent,
     band: bandOf(context.percent),
     detail: `${used}${tokens(context.window)}`,
+    lines: [
+      context.tokens === undefined
+        ? { strong: tokens(context.window), rest: 'window' }
+        : { strong: tokens(context.tokens), rest: `of ${tokens(context.window)}` },
+    ],
     isFull: false,
     isWarning: false,
   })
@@ -299,6 +309,7 @@ export function limitDial(limit: Limit, now: number): Dial {
       percent: 0,
       band: 'green',
       resets: 'window reset',
+      lines: [{ strong: 'Window reset' }],
       isFull: false,
       isWarning: false,
     })
@@ -322,6 +333,13 @@ export function limitDial(limit: Limit, now: number): Dial {
     ...(runsOutIn !== undefined && {
       runsOut: `runs out in ~${duration(runsOutIn)}`,
     }),
+    lines: [
+      ...(isFull ? [{ strong: 'Limit reached', isWarning: true }] : []),
+      ...(left !== undefined ? [{ strong: duration(left), rest: 'to reset' }] : []),
+      ...(runsOutIn !== undefined
+        ? [{ strong: `~${duration(runsOutIn)}`, rest: 'to limit', isWarning: true }]
+        : []),
+    ],
     isFull,
     isWarning: isFull || runsOutIn !== undefined,
   })

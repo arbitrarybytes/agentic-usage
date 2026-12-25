@@ -23,7 +23,7 @@ import {
   staleKeys,
 } from './meter'
 import type { Band, Dial, Part } from './meter'
-import { HEX, gauge, smallGauge } from './gauge'
+import { FILL, INK, dialSvg, toneOf } from './gauge'
 
 // Change a tag when that value's shape changes: an older version's value,
 // which outlives a reload, is then read as the initial one.
@@ -286,40 +286,6 @@ export const register: Register = (on, options) => {
       )
     }
 
-    if (layout === 'compact') {
-      const { Box, Text, Svg } = $.ui.resolve(e)
-
-      return (
-        <Box flexDirection="row" flexWrap="wrap" columnGap="lg" rowGap={0.4} alignItems="center">
-          {dials.map(dial => (
-            <Box key={dial.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
-              <Svg
-                source={smallGauge(dial)}
-                alt={`${dial.label} ${dial.percent}%`}
-                width={40}
-                height={40}
-              />
-              <Box flexDirection="column">
-                <Text weight="semibold">{dial.label}</Text>
-                {partsOf(dial, layout).length > 0 ? (
-                  <Text size="footnote">
-                    {partsOf(dial, layout).map((part, i) => (
-                      <Text
-                        color={part.isWarning ? HEX[dial.band] : undefined}
-                        dimColor={!part.isWarning}
-                      >
-                        {`${i === 0 ? '' : ' · '}${part.text}`}
-                      </Text>
-                    ))}
-                  </Text>
-                ) : null}
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      )
-    }
-
     if (layout === 'grouped') {
       const { Box, Text } = $.ui.resolve(e)
       const track = (dial: Dial, size: { width: number } | { flexGrow: number }) => (
@@ -327,12 +293,12 @@ export const register: Register = (on, options) => {
           <Box
             width={`${Math.min(100, dial.percent)}%`}
             height={0.3}
-            backgroundColor={HEX[dial.band]}
+            backgroundColor={FILL[toneOf(dial.percent)]}
           />
         </Box>
       )
       const percent = (dial: Dial) => (
-        <Text color={HEX[dial.band]} weight="semibold">
+        <Text color={INK[toneOf(dial.percent)]} weight="semibold">
           {`${dial.percent}%`}
         </Text>
       )
@@ -344,7 +310,7 @@ export const register: Register = (on, options) => {
           <Text>
             {partsOf(dial, layout).map((part, i) => (
               <Text
-                color={part.isWarning ? HEX[dial.band] : undefined}
+                color={part.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
                 dimColor={!part.isWarning}
               >
                 {`${i === 0 ? '' : ' · '}${part.text}`}
@@ -386,10 +352,10 @@ export const register: Register = (on, options) => {
             <Box key={dial.id}>
               <Text>
                 {dial.short}{' '}
-                <Text color={HEX[dial.band]}>{`${dial.percent}%`}</Text>
+                <Text color={INK[toneOf(dial.percent)]}>{`${dial.percent}%`}</Text>
                 {partsOf(dial, layout).map(part => (
                   <Text
-                    color={part.isWarning ? HEX[dial.band] : undefined}
+                    color={part.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
                     dimColor={!part.isWarning}
                   >
                     {`, ${part.text}`}
@@ -403,20 +369,37 @@ export const register: Register = (on, options) => {
       )
     }
 
+    // `compact` and `full`: dials with the name under them and the figures beside.
     const { Box, Text, Svg } = $.ui.resolve(e)
+    const width = layout === 'full' ? 92 : 68
 
     return (
-      <Box flexDirection="row" flexWrap="wrap" columnGap="xl" rowGap={0.4} alignItems="center">
-        {dials.map(dial => (
-          <Box key={dial.id} flexDirection="row" gap="sm" alignItems="center">
-            <Svg source={gauge(dial)} alt={`${dial.label} ${dial.percent}%`} width={112} height={68} />
-            <Box flexDirection="column">
-              <Text weight="semibold" size="heading">
+      <Box flexDirection="row" flexWrap="wrap" columnGap="xl" rowGap={0.4} alignItems="flex-start">
+        {dials.map((dial, order) => (
+          <Box key={dial.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
+            <Box flexDirection="column" alignItems="center">
+              <Svg
+                source={dialSvg(dial, order)}
+                alt={`${dial.label} ${dial.percent}%`}
+                width={width}
+                height={Math.round(width * 0.54)}
+              />
+              <Text size="footnote" dimColor>
                 {dial.label}
               </Text>
-              <Text color={dial.isWarning ? HEX[dial.band] : undefined} dimColor={!dial.isWarning}>
-                {dial.caption}
-              </Text>
+            </Box>
+            <Box flexDirection="column">
+              {dial.lines.map(line => (
+                <Text key={line.rest ?? line.strong}>
+                  <Text
+                    weight="semibold"
+                    color={line.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
+                  >
+                    {line.strong}
+                  </Text>
+                  {line.rest !== undefined && <Text dimColor>{` ${line.rest}`}</Text>}
+                </Text>
+              ))}
             </Box>
           </Box>
         ))}

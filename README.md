@@ -32,12 +32,13 @@ with its earlier caption text:
 - **5-hour** and **Weekly**: how much of each plan limit you've used.
   - The grey tick marks how far through the window you are. Segments past the
     tick mean you're using the limit faster than the clock.
-  - `resets in …` is the time until the limit's window resets. It does not
-    depend on your usage.
-  - `runs out in ~…` (amber or red) is an estimate from your
-    usage so far. It shows only if the limit would run out before the reset.
-- **Colours**: green below 70%, amber from 70% (or when you're 10 points ahead
-  of pace), red from 90%.
+  - `resets in …` (`… to reset` beside a radial dial) is the time until the
+    limit's window resets. It does not depend on your usage.
+  - `runs out in ~…` (`~… to limit` beside a radial dial) is an estimate from
+    your usage so far. It shows only if the limit would run out before the reset.
+- **Colours**: in the terminal, green below 70%, amber from 70% (or when
+  you're 10 points ahead of pace), red from 90%. The radial dials in VS Code are
+  green below 50%, yellow from 50%, red from 80%.
 
 It also shows a toast when:
 

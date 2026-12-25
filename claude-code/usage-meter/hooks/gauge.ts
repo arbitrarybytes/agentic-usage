@@ -1,91 +1,82 @@
-// The dials that graphical surfaces draw, as SVG text. Pure functions.
-import type { Band, Dial } from './meter'
+// The dial that graphical surfaces draw, as SVG text. Pure functions.
+import type { Dial } from './meter'
 
-/** Colours for graphical surfaces, readable on light and dark backgrounds. */
-export const HEX: Record<Band, string> = { green: '#2E9E6A', amber: '#D99A2B', red: '#E0544B' }
+export type Tone = 'green' | 'yellow' | 'red'
 
-const FONT = `font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="700"`
+/** The colour a percent has: yellow from 50, red from 80. */
+export const toneOf = (percent: number): Tone =>
+  percent >= 80 ? 'red' : percent >= 50 ? 'yellow' : 'green'
 
-/** Where the small dial's sweep starts, and how far it turns, clockwise in degrees. */
-const START = 135
-const SWEEP = 270
+/** Pastel fills for segments and bars. */
+export const FILL: Record<Tone, string> = { green: '#8FD6AE', yellow: '#F6D776', red: '#F59C97' }
+/** The same hues, deep enough for text on light and dark backgrounds. */
+export const INK: Record<Tone, string> = { green: '#3B9566', yellow: '#B07F12', red: '#D65A54' }
 
-/**
- * A small dial for one row: an arc open at the bottom, the percent inside
- * without its sign, and the pace as a tick.
- */
-export function smallGauge(dial: Dial): string {
-  const c = 20
-  const r = 15.5
-  const xy = (deg: number, radius = r) => {
-    const a = (deg * Math.PI) / 180
+const SEGMENTS = 10
+const STEP = 180 / SEGMENTS
+/** The space between two segments, in degrees. */
+const SPACE = 3.6
+/** The pace moves the tick in steps of this many percent, so the drawing seldom changes. */
+const PACE_STEP = 5
 
-    return `${(c + radius * Math.cos(a)).toFixed(2)} ${(c + radius * Math.sin(a)).toFixed(2)}`
-  }
-  const arc = (degrees: number) =>
-    `M ${xy(START)} A ${r} ${r} 0 ${degrees > 180 ? 1 : 0} 1 ${xy(START + degrees)}`
-  const turned = (percent: number) => (Math.min(100, Math.max(0, percent)) / 100) * SWEEP
-  const colour = HEX[dial.band]
-  const used = turned(dial.percent)
+const CX = 50
+const CY = 50
+const R = 41
 
-  const tick =
-    dial.pace === undefined
-      ? ''
-      : `<path d="M ${xy(START + turned(dial.pace), r - 3.6)} L ${xy(START + turned(dial.pace), r + 3.6)}" stroke="#6B7280" stroke-width="2"/>`
+const at = (degrees: number, radius: number) => {
+  const a = ((180 + degrees) * Math.PI) / 180
 
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">`,
-    `<g fill="none" stroke-width="5" stroke-linecap="round">`,
-    `<path d="${arc(SWEEP)}" stroke="#8A8A8A" stroke-opacity="0.28"/>`,
-    used > 0 ? `<path d="${arc(used)}" stroke="${colour}"/>` : '',
-    tick,
-    `</g>`,
-    `<text x="${c}" y="24.6" text-anchor="middle" fill="${colour}" ${FONT} font-size="${dial.percent > 99 ? 11 : 13}">${dial.percent}</text>`,
-    `</svg>`,
-  ].join('')
+  return `${(CX + radius * Math.cos(a)).toFixed(2)} ${(CY + radius * Math.sin(a)).toFixed(2)}`
 }
 
-/** A ten-segment arc gauge with a glow, the percent inside, the pace as a tick. */
-export function gauge(dial: Dial): string {
-  const cx = 70
-  const cy = 72
-  const r = 52
-  const xy = (deg: number, radius = r): [string, string] => {
-    const a = (deg * Math.PI) / 180
+/** One ring segment: outer arc, side, inner arc, side. */
+const segment = (i: number) => {
+  const from = i * STEP + SPACE / 2
+  const to = (i + 1) * STEP - SPACE / 2
+  const outer = R + 6
+  const inner = R - 6
 
-    return [(cx + radius * Math.cos(a)).toFixed(2), (cy - radius * Math.sin(a)).toFixed(2)]
-  }
-  const point = (deg: number) => xy(deg).join(' ')
-  const filled = Math.min(10, Math.ceil(dial.percent / 10))
-  const colour = HEX[dial.band]
-  const segments = Array.from({ length: 10 }, (_, i) => {
-    const from = 180 - i * 18 - 2.2
-    const to = 180 - (i + 1) * 18 + 2.2
+  return `M${at(from, outer)}A${outer} ${outer} 0 0 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 0 0 ${at(from, inner)}Z`
+}
 
-    return { d: `M ${point(from)} A ${r} ${r} 0 0 1 ${point(to)}`, isOn: i < filled }
+/**
+ * A half dial of ten segments with the percent inside and the pace as a tick.
+ * Each segment has the colour of its own part of the scale. The used segments
+ * light up one after the other, dial by dial: `order` is the dial's place in
+ * the row. From 80% the last one pulses three times.
+ */
+export function dialSvg(dial: Dial, order = 0): string {
+  const lit = Math.min(SEGMENTS, Math.ceil(dial.percent / (100 / SEGMENTS)))
+  const isHigh = toneOf(dial.percent) === 'red'
+  const segments = Array.from({ length: SEGMENTS }, (_, i) => {
+    const track = `<path d="${segment(i)}" fill="#8A8A8A" fill-opacity=".22" stroke="none"/>`
+    if (i >= lit) return track
+
+    const colour = FILL[toneOf(i * (100 / SEGMENTS))]
+    const delay = order * 180 + i * 55
+    const last = isHigh && i === lit - 1 ? ' class="on last"' : ' class="on"'
+
+    return `${track}<path${last} style="--d:${delay}ms" d="${segment(i)}" fill="${colour}" stroke="${colour}"/>`
   })
-  const path = (d: string) => `<path d="${d}"/>`
+
+  // At the very start of a window, or at the limit, the pace says nothing.
+  const pace = dial.isFull ? 0 : Math.round((dial.pace ?? 0) / PACE_STEP) * PACE_STEP
   let tick = ''
-  if (dial.pace !== undefined) {
-    const deg = 180 - dial.pace * 1.8
-    const [x1, y1] = xy(deg, r - 13)
-    const [x2, y2] = xy(deg, r + 12)
-    tick = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#6B7280" stroke-width="4" stroke-linecap="round"/>`
+  if (pace > 0) {
+    const degrees = (pace * 180) / 100
+    tick = `<path d="M${at(degrees, R - 9)}L${at(degrees, R + 8.5)}" stroke="#6B7280" stroke-width="2.6" stroke-linecap="round"/>`
   }
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 84" width="140" height="84">`,
-    `<defs><filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="140" height="84">`,
-    `<feGaussianBlur stdDeviation="2.5" result="b"/>`,
-    `<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`,
-    `<g fill="none" stroke-width="14" stroke="#8A8A8A" stroke-opacity="0.32">`,
-    segments.filter(s => !s.isOn).map(s => path(s.d)).join(''),
-    `</g>`,
-    `<g fill="none" stroke-width="14" stroke="${colour}" filter="url(#glow)">`,
-    segments.filter(s => s.isOn).map(s => path(s.d)).join(''),
-    `</g>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 54" width="100" height="54">`,
+    // The end state is the plain drawing, for a surface that plays no motion.
+    `<style>@media (prefers-reduced-motion:no-preference){`,
+    `.on{animation:on .32s var(--d) ease-out backwards}`,
+    `.last{animation:on .32s var(--d) ease-out backwards,beat 1.1s calc(var(--d) + .5s) ease-in-out 3}}`,
+    `@keyframes on{from{opacity:0}}@keyframes beat{50%{opacity:.35}}</style>`,
+    `<g stroke-width="1.4" stroke-linejoin="round">${segments.join('')}</g>`,
     tick,
-    `<text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="${colour}" ${FONT} font-size="30">${dial.percent}<tspan font-size="15" dx="2">%</tspan></text>`,
+    `<text x="${CX}" y="49.5" text-anchor="middle" fill="${INK[toneOf(dial.percent)]}" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="700" font-size="${dial.percent > 99 ? 20 : 24}">${dial.percent}<tspan font-size="13" dx="1">%</tspan></text>`,
     `</svg>`,
   ].join('')
 }

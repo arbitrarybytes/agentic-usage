@@ -19,7 +19,7 @@ import {
   wordingFor,
   wordingOf,
 } from '../hooks/meter'
-import { smallGauge } from '../hooks/gauge'
+import { FILL, dialSvg, toneOf } from '../hooks/gauge'
 import type { Reading } from '../types'
 
 // Example figures only.
@@ -206,9 +206,8 @@ test('by default the band is compact on every surface', async ($, on) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
 
-    expect(await ui.find({ type: 'Text', text: /130k of 1M/ })).toBeFalsy()
-    expect(await ui.find({ type: 'Text', text: /resets in 5d/ })).toBeTruthy()
     if (surface === 'terminal') {
+      expect(await ui.find({ type: 'Text', text: /130k of 1M/ })).toBeFalsy()
       expect(await ui.find({ type: 'Svg' })).toBeFalsy()
       expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe('Ctx █░░░░ 13%')
       expect((await ui.find({ type: 'Text', text: /^5h/ }))?.text).toBe(`5h ███┃█ 82% ${PROJECTING}`)
@@ -216,8 +215,11 @@ test('by default the band is compact on every surface', async ($, on) => {
     } else {
       const dials = await ui.findAll({ type: 'Svg' })
       expect(dials.map(d => d.props.alt)).toEqual(['Context 13%', '5-hour 82%', 'Weekly 20%'])
-      expect(await ui.find({ type: 'Text', text: /^Context/ })).toBeTruthy()
-      expect(await ui.find({ type: 'Text', text: /runs out in ~42m/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^Context$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^130k of 1M$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^1h 50m to reset$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^~42m to limit$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^5d to reset$/ })).toBeTruthy()
     }
     await ui.unmount()
   }
@@ -235,8 +237,13 @@ test('the full layout draws bars or gauges with captions', { options: { layout: 
     if (surface === 'terminal') expect(context?.text).toMatch(/13%/)
     else expect(await ui.find({ type: 'Svg' })).toBeTruthy()
     expect(await ui.find({ type: 'Text', text: /130k of 1M/ })).toBeTruthy()
-    expect((await ui.find({ type: 'Text', text: /runs out/ }))?.text).toBe(PROJECTING)
-    expect(await ui.find({ type: 'Text', text: /resets in 5d/ })).toBeTruthy()
+    if (surface === 'terminal') {
+      expect((await ui.find({ type: 'Text', text: /runs out/ }))?.text).toBe(PROJECTING)
+      expect(await ui.find({ type: 'Text', text: /resets in 5d/ })).toBeTruthy()
+    } else {
+      expect(await ui.find({ type: 'Text', text: /^~42m to limit$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^5d to reset$/ })).toBeTruthy()
+    }
     await ui.unmount()
   }
 })
@@ -258,18 +265,57 @@ test('the text layout is one row without bars', { options: { layout: 'text' } },
   }
 })
 
-test('the small dial fills with use, and marks the pace', () => {
-  const [context, fiveHours] = dialsOf(READING, NOW)
-  const paths = (svg: string) => svg.split('<path').length - 1
+test('the dial is green to 50, yellow to 80, then red', () => {
+  expect([0, 49, 50, 79, 80, 104].map(toneOf)).toEqual(['green', 'green', 'yellow', 'yellow', 'red', 'red'])
 
-  // The track and the used part; the limit adds the pace tick.
-  expect(paths(smallGauge(context!))).toBe(2)
-  expect(paths(smallGauge(fiveHours!))).toBe(3)
-  expect(paths(smallGauge({ ...context!, percent: 0 }))).toBe(1)
-  expect(smallGauge(fiveHours!)).toContain('>82</text>')
-  // Past 100% the arc stops at the end of the track.
-  const arcs = (percent: number) => smallGauge({ ...context!, percent }).match(/d="M[^"]*"/g)
-  expect(arcs(104)![1]).toBe(arcs(100)![0])
+  const [context, fiveHours] = dialsOf(READING, NOW)
+  const count = (svg: string, text: string) => svg.split(text).length - 1
+  const lit = (percent: number) => {
+    const svg = dialSvg({ ...context!, percent })
+
+    return Object.values(FILL).map(colour => count(svg, `fill="${colour}"`))
+  }
+  expect(lit(0)).toEqual([0, 0, 0])
+  expect(lit(46)).toEqual([5, 0, 0])
+  expect(lit(64)).toEqual([5, 2, 0])
+  expect(lit(85)).toEqual([5, 3, 1])
+  expect(lit(104)).toEqual([5, 3, 2])
+
+  // The pace tick: none for the context, at a window's start or at the limit.
+  const tick = 'stroke="#6B7280"'
+  expect(dialSvg(context!)).not.toContain(tick)
+  expect(dialSvg(fiveHours!)).toContain(tick)
+  expect(dialSvg({ ...fiveHours!, pace: 1 })).not.toContain(tick)
+  expect(dialSvg({ ...fiveHours!, isFull: true })).not.toContain(tick)
+})
+
+test('segments light up in turn, and only a high dial pulses', () => {
+  const [context] = dialsOf(READING, NOW)
+  const delays = (order: number) =>
+    [...dialSvg({ ...context!, percent: 30 }, order).matchAll(/--d:(\d+)ms/g)].map(m => Number(m[1]))
+
+  expect(delays(0)).toEqual([0, 55, 110])
+  expect(delays(1)).toEqual([180, 235, 290])
+  expect(dialSvg({ ...context!, percent: 79 })).not.toContain('class="on last"')
+  expect(dialSvg({ ...context!, percent: 80 })).toContain('class="on last"')
+  // Without motion the drawing is already complete.
+  expect(dialSvg(context!)).toContain('prefers-reduced-motion:no-preference')
+})
+
+test('the lines beside a dial lead with the figure', () => {
+  const text = (reading: Reading) =>
+    dialsOf(reading, NOW).map(d => d.lines.map(l => [l.strong, l.rest].filter(Boolean).join(' ')))
+
+  expect(text(READING)).toEqual([['130k of 1M'], ['1h 50m to reset', '~42m to limit'], ['5d to reset']])
+  expect(
+    text({
+      context: { window: 200_000, percent: 5 },
+      limits: [
+        { kind: 'five_hour', percentUsed: 100, resetsAt: at(HOUR) },
+        { kind: 'seven_day', percentUsed: 50, resetsAt: at(-HOUR) },
+      ],
+    }),
+  ).toEqual([['200k window'], ['Limit reached', '1h to reset'], ['Window reset']])
 })
 
 test('before the first figures the band leaves its row to the engine', async ($, on) => {
@@ -413,7 +459,7 @@ for (const layout of ['compact', 'grouped', 'full', 'text']) {
       const ui = await $.ui.mount({ ...BAND, surface })
       const shown = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('\n')
 
-      expect(shown).toContain('limit reached')
+      expect(shown.toLowerCase()).toContain('limit reached')
       if ((layout === 'full' || layout === 'compact') && surface !== 'terminal') {
         // The dials draw the percent inside the picture.
         const alts = (await ui.findAll({ type: 'Svg' })).map(d => d.props.alt).join('\n')
@@ -504,7 +550,7 @@ test('an empty measurement after a full one does not blank the band', async ($, 
 
     expect(shown).toContain('13%')
     expect(shown).toContain('100%')
-    expect(shown).toContain('limit reached')
+    expect(shown.toLowerCase()).toContain('limit reached')
     await ui.unmount()
   }
 })

@@ -38,7 +38,8 @@ them the same way:
 - a warning when the current pace would run out before the reset
 
 Colour bands: green below 70%, amber from 70% or 10 points ahead of pace, red
-from 90%.
+from 90%. The radial dials of the Claude Code plugin (VS Code, desktop, mobile)
+use their own pastel scale: green below 50%, yellow from 50%, red from 80%.
 
 One term for one thing in every meter's text:
 
@@ -47,6 +48,7 @@ One term for one thing in every meter's text:
 - `runs out in ~…` is the estimate from the usage so far. It is
   added beside the reset time, never in place of it.
 - `limit reached` is 100%.
+- The radial dials put the figure first: `4h 47m to reset`, `~42m to limit`.
 
 Every meter has the same four layouts: `compact` (the default, one row with
 small bars, or small radial dials where the surface draws graphics), `full`
