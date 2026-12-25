@@ -79,12 +79,9 @@ prompt:
 /plugin install agentic-usage --marketplace arbitrarybytes/agentic-usage
 ```
 
-The band has five layouts: `compact` (the default, one row with small bars in
-the terminal and small radial dials in VS Code), `full` (large bars or gauges
-with captions), `text` (one row without bars), `mini` (the 5-hour and Weekly
-dials, and below them a context bar as wide as both) and
-`grouped` (the limits on one row, and above them a context bar as wide as that
-row).
+The band has two layouts: `default` (the context, 5-hour and Weekly dials in one
+row) and `grouped` (the 5-hour and Weekly dials, and below them a context bar as
+wide as both). VS Code draws radial dials, and the terminal draws small bars.
 To change the layout, type `/config` and set **Band layout**. The
 [plugin README](claude-code/agentic-usage/README.md#layouts) shows each layout.
 

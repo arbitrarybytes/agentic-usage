@@ -23,7 +23,7 @@ import {
   staleKeys,
 } from './meter'
 import type { Band, Dial, Part } from './meter'
-import { FILL, INK, barSvg, dialSvg, toneOf } from './gauge'
+import { INK, barSvg, dialSvg, toneOf } from './gauge'
 
 // Change a tag when that value's shape changes: an older version's value,
 // which outlives a reload, is then read as the initial one.
@@ -36,6 +36,8 @@ const alerted = atom({ plugin: 'agentic-usage', key: 'alerted' } as const, [], {
 const clock = atom({ plugin: 'agentic-usage', key: 'now' } as const, 0)
 
 const MINUTE = 60_000
+/** CSS pixels a radial dial is wide. */
+const DIAL_WIDTH = 68
 
 /** Theme colours for the terminal. */
 const THEME: Record<Band, 'success' | 'warning' | 'error'> = {
@@ -202,7 +204,7 @@ export const register: Register = (on, options) => {
             {cell.glyph}
           </Text>
         ))
-      /** One dial of a one-row layout: label, bar, percent and text. */
+      /** One dial: label, bar, percent and text. */
       const small = (dial: Dial, cells: number, parts: Part[]) => (
         <Box key={dial.id}>
           <Text>
@@ -221,159 +223,31 @@ export const register: Register = (on, options) => {
         </Box>
       )
 
-      if (layout === 'compact') {
+      if (layout === 'default') {
         return (
           <Box flexDirection="row" flexWrap="wrap" columnGap={DIAL_GAP}>
-            {dials.map(dial => small(dial, SHORT_BAR, partsOf(dial, layout)))}
+            {dials.map(dial => small(dial, SHORT_BAR, partsOf(dial)))}
           </Box>
         )
       }
 
-      // No pictures in the terminal: `mini` is `grouped` with the context last.
-      if (layout === 'grouped' || layout === 'mini') {
-        const group = groupedOf(dials, e.props.bodyColumns)
-
-        return (
-          <Box flexDirection={layout === 'mini' ? 'column-reverse' : 'column'}>
-            {group.context && small(group.context, group.cells, [])}
-            {group.limits.length > 0 && (
-              <Box flexDirection="row" flexWrap="wrap" columnGap={DIAL_GAP}>
-                {group.limits.map(({ dial, parts }) => small(dial, SHORT_BAR, parts))}
-              </Box>
-            )}
-          </Box>
-        )
-      }
-
-      if (layout === 'text') {
-        return (
-          <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
-            {dials.map((dial, n) => (
-              <Box key={dial.id}>
-                <Text>
-                  {dial.short}{' '}
-                  <Text color={THEME[dial.band]}>{`${dial.percent}%`}</Text>
-                  {partsOf(dial, layout).map(part => (
-                    <Text
-                      color={part.isWarning ? THEME[dial.band] : undefined}
-                      dimColor={!part.isWarning}
-                    >
-                      {`, ${part.text}`}
-                    </Text>
-                  ))}
-                  {n < dials.length - 1 && <Text dimColor> ·</Text>}
-                </Text>
-              </Box>
-            ))}
-          </Box>
-        )
-      }
+      // The limits, and below them the context row, as wide as theirs.
+      const group = groupedOf(dials, e.props.bodyColumns)
 
       return (
-        <Box flexDirection="row" flexWrap="wrap" columnGap={3}>
-          {dials.map(dial => (
-            <Box key={dial.id} flexDirection="column">
-              <Text>
-                <Text bold>{dial.label.padEnd(7)}</Text> {cellsOf(dial, 10)} <Text color={THEME[dial.band]} bold>
-                  {`${dial.percent}%`.padStart(4)}
-                </Text>
-              </Text>
-              <Text color={dial.isWarning ? THEME[dial.band] : undefined} dimColor={!dial.isWarning}>
-                {dial.caption || ' '}
-              </Text>
+        <Box flexDirection="column">
+          {group.limits.length > 0 && (
+            <Box flexDirection="row" flexWrap="wrap" columnGap={DIAL_GAP}>
+              {group.limits.map(({ dial, parts }) => small(dial, SHORT_BAR, parts))}
             </Box>
-          ))}
+          )}
+          {group.context && small(group.context, group.cells, [])}
         </Box>
       )
     }
 
-    if (layout === 'grouped') {
-      const { Box, Text } = $.ui.resolve(e)
-      const track = (dial: Dial, size: { width: number } | { flexGrow: number }) => (
-        <Box {...size} height={0.3} backgroundColor="promptBorder">
-          <Box
-            width={`${Math.min(100, dial.percent)}%`}
-            height={0.3}
-            backgroundColor={FILL[toneOf(dial.percent)]}
-          />
-        </Box>
-      )
-      const percent = (dial: Dial) => (
-        <Text color={INK[toneOf(dial.percent)]} weight="semibold">
-          {`${dial.percent}%`}
-        </Text>
-      )
-      const small = (dial: Dial) => (
-        <Box key={dial.id} flexDirection="row" gap="sm" alignItems="center">
-          <Text weight="semibold">{dial.label}</Text>
-          {track(dial, { width: 8 })}
-          {percent(dial)}
-          <Text>
-            {partsOf(dial, layout).map((part, i) => (
-              <Text
-                color={part.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
-                dimColor={!part.isWarning}
-              >
-                {`${i === 0 ? '' : ' · '}${part.text}`}
-              </Text>
-            ))}
-          </Text>
-        </Box>
-      )
-      const row = (shown: Dial[]) => (
-        <Box flexDirection="row" flexWrap="wrap" columnGap="xl" rowGap="sm" alignItems="center">
-          {shown.map(small)}
-        </Box>
-      )
-      const context = dials.find(d => d.id === 'context')
-      const limits = dials.filter(d => d.id !== 'context')
-
-      // With no context or no limits there is nothing to group.
-      if (!context || limits.length === 0) return row(dials)
-
-      // As wide as the limits row, which the context bar then fills.
-      return (
-        <Box flexDirection="column" alignSelf="flex-start">
-          <Box key={context.id} flexDirection="row" gap="sm" alignItems="center">
-            <Text weight="semibold">{context.label}</Text>
-            {track(context, { flexGrow: 1 })}
-            {percent(context)}
-          </Box>
-          {row(limits)}
-        </Box>
-      )
-    }
-
-    if (layout === 'text') {
-      const { Box, Text } = $.ui.resolve(e)
-
-      return (
-        <Box flexDirection="row" flexWrap="wrap" gap="sm">
-          {dials.map((dial, n) => (
-            <Box key={dial.id}>
-              <Text>
-                {dial.short}{' '}
-                <Text color={INK[toneOf(dial.percent)]}>{`${dial.percent}%`}</Text>
-                {partsOf(dial, layout).map(part => (
-                  <Text
-                    color={part.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
-                    dimColor={!part.isWarning}
-                  >
-                    {`, ${part.text}`}
-                  </Text>
-                ))}
-                {n < dials.length - 1 && <Text dimColor> ·</Text>}
-              </Text>
-            </Box>
-          ))}
-        </Box>
-      )
-    }
-
-    // `compact`, `mini` and `full`: dials with the name under them and the
-    // figures beside.
+    // Dials with the name under them and the figures beside.
     const { Box, Text, Svg } = $.ui.resolve(e)
-    const width = layout === 'full' ? 92 : 68
     const nameOf = (dial: Dial) => (
       <Text size="footnote" weight="semibold">
         {dial.label}
@@ -399,8 +273,8 @@ export const register: Register = (on, options) => {
               <Svg
                 source={dialSvg(dial, order)}
                 alt={`${dial.label} ${dial.percent}%`}
-                width={width}
-                height={Math.round(width * 0.54)}
+                width={DIAL_WIDTH}
+                height={Math.round(DIAL_WIDTH * 0.54)}
               />
               {nameOf(dial)}
             </Box>
@@ -412,7 +286,7 @@ export const register: Register = (on, options) => {
 
     const context = dials.find(d => d.id === 'context')
     const limits = dials.filter(d => d.id !== 'context')
-    if (layout !== 'mini' || !context || limits.length === 0) return row(dials)
+    if (layout === 'default' || !context || limits.length === 0) return row(dials)
 
     // The context line is as wide as the limit dials: its bar has no width of its
     // own (`width={0}`), and grows into what the dials leave.

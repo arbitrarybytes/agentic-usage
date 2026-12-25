@@ -20,6 +20,7 @@ import {
   wordingOf,
 } from '../hooks/meter'
 import { FILL, barSvg, dialSvg, toneOf } from '../hooks/gauge'
+import type { Dial } from '../hooks/meter'
 import type { Reading } from '../types'
 
 // Example figures only.
@@ -52,6 +53,12 @@ const BAND = {
   },
 } as const
 
+/** A dial's text as one line. */
+const textOf = (dial: Dial) =>
+  partsOf(dial)
+    .map(p => p.text)
+    .join(' · ')
+
 test('tokens and durations read the way the README shows them', () => {
   expect(tokens(130_000)).toBe('130k')
   expect(tokens(1_000_000)).toBe('1M')
@@ -70,7 +77,7 @@ test('a limit burning faster than the clock says when it runs out', () => {
   expect(dial.isWarning).toBe(true)
   expect(dial.resets).toBe('resets in 1h 50m')
   expect(dial.runsOut).toBe('runs out in ~42m')
-  expect(dial.caption).toBe('resets in 1h 50m · runs out in ~42m')
+  expect(textOf(dial)).toBe('resets in 1h 50m · runs out in ~42m')
   expect(Math.round(dial.pace!)).toBe(63)
 })
 
@@ -78,7 +85,7 @@ test('a limit on pace says when it resets, in green', () => {
   const dial = limitDial(READING.limits[1]!, NOW)
 
   expect(dial.band).toBe('green')
-  expect(dial.caption).toBe('resets in 5d')
+  expect(textOf(dial)).toBe('resets in 5d')
   expect(dial.isWarning).toBe(false)
 })
 
@@ -91,8 +98,8 @@ test('colour bands: amber at 70 or 10 ahead of pace, red at 90', () => {
   // 1 day in is 14% of the window; 25% used is 11 points ahead.
   expect(week(25, 6).band).toBe('amber')
   expect(week(91, 0.5).band).toBe('red')
-  expect(week(100, 1).caption).toBe('limit reached · resets in 1d')
-  expect(limitDial({ kind: 'seven_day', percentUsed: 100 }, NOW).caption).toBe('limit reached')
+  expect(textOf(week(100, 1))).toBe('limit reached · resets in 1d')
+  expect(textOf(limitDial({ kind: 'seven_day', percentUsed: 100 }, NOW))).toBe('limit reached')
 })
 
 test('alerts fire once per window, and a past window is forgotten', () => {
@@ -133,7 +140,7 @@ test('a limit past its reset reads empty and raises nothing', () => {
   expect(dial.pace).toBe(undefined)
   expect(dial.isWarning).toBe(false)
   expect(dial.isFull).toBe(false)
-  expect(dial.caption).toBe('window reset')
+  expect(textOf(dial)).toBe('window reset')
   expect(readingAlerts({ context: { window: 200_000 }, limits: [limit] }, NOW)).toEqual([])
 })
 
@@ -141,7 +148,7 @@ test('a spend limit says when it resets, without a pace', () => {
   const limit = { kind: 'spend_limit', percentUsed: 85, resetsAt: at(3 * 24 * HOUR) }
   const dial = limitDial(limit, NOW)
 
-  expect(dial.caption).toBe('resets in 3d')
+  expect(textOf(dial)).toBe('resets in 3d')
   expect(dial.pace).toBe(undefined)
   expect(dial.runsOut).toBe(undefined)
   expect(readingAlerts({ context: { window: 200_000 }, limits: [limit] }, NOW)[0]?.text).toBe(
@@ -177,15 +184,12 @@ test('toasts name the reset, and the estimate from the current pace', () => {
   )
 })
 
-test('the token detail belongs to the full layout alone', () => {
-  const context = dialsOf(READING, NOW)[0]!
-
-  expect(partsOf(context, 'full').map(p => p.text)).toEqual(['130k / 1M'])
-  expect(partsOf(context, 'compact')).toEqual([])
-  expect(partsOf(context, 'text')).toEqual([])
-  expect(layoutOf(undefined)).toBe('compact')
-  expect(layoutOf('text')).toBe('text')
-  expect(layoutOf('mini')).toBe('mini')
+test('any layout but `grouped` is the default one', () => {
+  expect(layoutOf('grouped')).toBe('grouped')
+  // Older versions had other names, and a saved one may be left.
+  for (const value of [undefined, 'default', 'compact', 'full', 'text']) {
+    expect(layoutOf(value)).toBe('default')
+  }
 })
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
@@ -201,7 +205,7 @@ const seed = (on: On, reading: Reading = READING) => {
   })
 }
 
-test('by default the band is compact on every surface', async ($, on) => {
+test('by default the band is one row of dials on every surface', async ($, on) => {
   seed(on)
 
   for (const surface of SURFACES) {
@@ -222,46 +226,6 @@ test('by default the band is compact on every surface', async ($, on) => {
       expect(await ui.find({ type: 'Text', text: /^~42m to limit$/ })).toBeTruthy()
       expect(await ui.find({ type: 'Text', text: /^5d to reset$/ })).toBeTruthy()
     }
-    await ui.unmount()
-  }
-})
-
-test('the full layout draws bars or gauges with captions', { options: { layout: 'full' } }, async ($, on) => {
-  seed(on)
-
-  for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...BAND, surface })
-
-    const context = await ui.find({ type: 'Text', text: /^Context/ })
-    expect(context).toBeTruthy()
-    // The terminal writes the percent in the row; the others draw it in the gauge.
-    if (surface === 'terminal') expect(context?.text).toMatch(/13%/)
-    else expect(await ui.find({ type: 'Svg' })).toBeTruthy()
-    expect(await ui.find({ type: 'Text', text: /130k \/ 1M/ })).toBeTruthy()
-    if (surface === 'terminal') {
-      expect((await ui.find({ type: 'Text', text: /runs out/ }))?.text).toBe(PROJECTING)
-      expect(await ui.find({ type: 'Text', text: /resets in 5d/ })).toBeTruthy()
-    } else {
-      expect(await ui.find({ type: 'Text', text: /^~42m to limit$/ })).toBeTruthy()
-      expect(await ui.find({ type: 'Text', text: /^5d to reset$/ })).toBeTruthy()
-    }
-    await ui.unmount()
-  }
-})
-
-test('the text layout is one row without bars', { options: { layout: 'text' } }, async ($, on) => {
-  seed(on)
-
-  for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...BAND, surface })
-
-    expect(await ui.find({ type: 'Svg' })).toBeFalsy()
-    expect(await ui.find({ type: 'Text', text: /[█░┃]/ })).toBeFalsy()
-    expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe('Ctx 13% ·')
-    expect((await ui.find({ type: 'Text', text: /^5h/ }))?.text).toBe(
-      '5h 82%, resets in 1h 50m, runs out in ~42m ·',
-    )
-    expect((await ui.find({ type: 'Text', text: /^Week/ }))?.text).toBe('Week 20%, resets in 5d')
     await ui.unmount()
   }
 })
@@ -315,28 +279,6 @@ test('the bar is the dial made flat: ten segments in the same colours', () => {
   // The outline, then ten empty segments.
   expect(barSvg(0).split('<rect').length - 1).toBe(11)
   expect(barSvg(46)).toMatch(/<svg[^>]* width="100%"/)
-})
-
-test('mini draws the two limit dials over a context bar', { options: { layout: 'mini' } }, async ($, on) => {
-  seed(on)
-
-  for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...BAND, surface })
-
-    if (surface === 'terminal') {
-      // The rows of `grouped`, with the context last.
-      expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe(
-        `Ctx ${'█'.repeat(10)}${'░'.repeat(60)} 13%`,
-      )
-    } else {
-      const drawings = await ui.findAll({ type: 'Svg' })
-      expect(drawings.map(d => d.props.alt)).toEqual(['5-hour 82%', 'Weekly 20%', 'Context 13%'])
-      expect(drawings.map(d => d.props.width)).toEqual([68, 68, undefined])
-      expect(await ui.find({ type: 'Text', text: /^Context 13%$/ })).toBeTruthy()
-      expect(await ui.find({ type: 'Text', text: /^130k \/ 1M$/ })).toBeTruthy()
-    }
-    await ui.unmount()
-  }
 })
 
 test('the lines beside a dial lead with the figure', () => {
@@ -442,24 +384,26 @@ test('grouped: without limits or without context there is one row', () => {
   expect(layoutOf('grouped')).toBe('grouped')
 })
 
-test('the grouped layout draws the context bar over the limits', { options: { layout: 'grouped' } }, async ($, on) => {
+test('the grouped layout draws the limits, and the context bar below', { options: { layout: 'grouped' } }, async ($, on) => {
   seed(on)
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
 
-    expect(await ui.find({ type: 'Svg' })).toBeFalsy()
-    expect(await ui.find({ type: 'Text', text: /130k \/ 1M/ })).toBeFalsy()
     if (surface === 'terminal') {
+      const rows = (await ui.findAll({ type: 'Text' })).map(t => t.text).filter(t => /^(Ctx|5h|Week) /.test(t))
       // Limits row: 48 + 3 + 27 = 78 columns, so 70 cells between `Ctx ` and ` 13%`.
-      expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe(
+      expect(rows).toEqual([
+        `5h ███┃█ 82% ${PROJECTING}`,
+        'Week █┃░░░ 20% resets in 5d',
         `Ctx ${'█'.repeat(10)}${'░'.repeat(60)} 13%`,
-      )
-      expect((await ui.find({ type: 'Text', text: /^5h/ }))?.text).toBe(`5h ███┃█ 82% ${PROJECTING}`)
-      expect((await ui.find({ type: 'Text', text: /^Week/ }))?.text).toBe('Week █┃░░░ 20% resets in 5d')
+      ])
     } else {
-      expect(await ui.find({ type: 'Text', text: /^Context/ })).toBeTruthy()
-      expect(await ui.find({ type: 'Text', text: /runs out in ~42m/ })).toBeTruthy()
+      const drawings = await ui.findAll({ type: 'Svg' })
+      expect(drawings.map(d => d.props.alt)).toEqual(['5-hour 82%', 'Weekly 20%', 'Context 13%'])
+      expect(drawings.map(d => d.props.width)).toEqual([68, 68, undefined])
+      expect(await ui.find({ type: 'Text', text: /^Context 13%$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^130k \/ 1M$/ })).toBeTruthy()
     }
     await ui.unmount()
   }
@@ -488,7 +432,7 @@ const AT_LIMIT: Reading = {
   ],
 }
 
-for (const layout of ['compact', 'grouped', 'full', 'text']) {
+for (const layout of ['default', 'grouped']) {
   test(`limits at and past 100% are drawn in the ${layout} layout`, { options: { layout } }, async ($, on) => {
     seed(on, AT_LIMIT)
 
@@ -497,7 +441,7 @@ for (const layout of ['compact', 'grouped', 'full', 'text']) {
       const shown = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('\n')
 
       expect(shown.toLowerCase()).toContain('limit reached')
-      if ((layout === 'full' || layout === 'compact') && surface !== 'terminal') {
+      if (surface !== 'terminal') {
         // The dials draw the percent inside the picture.
         const alts = (await ui.findAll({ type: 'Svg' })).map(d => d.props.alt).join('\n')
         expect(alts).toContain('100%')

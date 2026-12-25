@@ -50,12 +50,15 @@ One term for one thing in every meter's text:
 - `limit reached` is 100%.
 - The radial dials put the figure first: `4h 47m to reset`, `~42m to limit`.
 
-Every meter has the same four layouts: `compact` (the default, one row with
-small bars, or small radial dials where the surface draws graphics), `full`
-(large bars or gauges with captions), `text` (one row without bars) and
+The status lines have four layouts: `compact` (the default, one row with small
+bars), `full` (large bars with captions), `text` (one row without bars) and
 `grouped` (the limits on one row, and above them a context bar as wide as that
-row). The Claude Code plugin adds `mini`: the 5-hour and Weekly dials, and
-below them one context line as wide as both.
+row).
+
+The Claude Code plugin has two: `default` (one row of dials) and `grouped` (the
+5-hour and Weekly dials, and below them one context line as wide as both). It
+draws radial dials where the surface draws graphics, and small bars in the
+terminal.
 
 Never remove an entry from `renames` in `.claude-plugin/marketplace.json`: it
 moves old installs to a plugin's new name.

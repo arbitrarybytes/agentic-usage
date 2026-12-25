@@ -6,9 +6,7 @@ import type { Limit, Reading } from '../types'
 export type Band = 'green' | 'amber' | 'red'
 
 /** How the band draws: see the `layout` option in the manifest. */
-export type Layout = 'full' | 'compact' | 'mini' | 'grouped' | 'text'
-
-const LAYOUTS: readonly Layout[] = ['compact', 'mini', 'grouped', 'full', 'text']
+export type Layout = 'default' | 'grouped'
 
 /** One piece of a dial's text; a warning piece takes the band colour. */
 export type Part = { text: string; isWarning: boolean }
@@ -20,15 +18,13 @@ export type Dial = {
   /** Which dial: `context`, or the limit's kind. */
   id: string
   label: string
-  /** The label the one-row layouts write. */
+  /** The label the terminal writes. */
   short: string
   /** Whole percent used, 0 to 100 (more on an exceeded spend limit). */
   percent: number
   /** How far through the window the clock is, 0 to 100; absent for context. */
   pace?: number
   band: Band
-  /** Context only: the tokens used of the window. */
-  detail?: string
   /** When the limit's window resets, or that it has. */
   resets?: string
   /** The estimate of when the limit runs out, if before the reset. */
@@ -37,9 +33,7 @@ export type Dial = {
   lines: Line[]
   /** True at 100% or more. */
   isFull: boolean
-  /** Every part of the dial's text in one sentence. */
-  caption: string
-  /** True when the caption warns (`runs out …`, `limit reached`). */
+  /** True when the text warns (`runs out …`, `limit reached`). */
   isWarning: boolean
 }
 
@@ -159,13 +153,12 @@ export function paceOf(limit: Limit, now: number): Pace | undefined {
 }
 
 /** The pieces of a dial's text, in the order a layout writes them. */
-export function partsOf(dial: Omit<Dial, 'caption'>, layout: Layout): Part[] {
+export function partsOf(dial: Dial): Part[] {
   const parts: Part[] = []
   const add = (text: string | undefined, isWarning: boolean) => {
     if (text !== undefined) parts.push({ text, isWarning })
   }
 
-  if (layout === 'full') add(dial.detail, false)
   add(dial.isFull ? 'limit reached' : undefined, true)
   add(dial.resets, false)
   add(dial.runsOut, true)
@@ -173,11 +166,9 @@ export function partsOf(dial: Omit<Dial, 'caption'>, layout: Layout): Part[] {
   return parts
 }
 
-/** The layout an option value names; `compact` for anything else. */
+/** The layout an option value names; `default` for anything else. */
 export function layoutOf(value: unknown): Layout {
-  const named = LAYOUTS.find(layout => layout === value)
-
-  return named ?? 'compact'
+  return value === 'grouped' ? 'grouped' : 'default'
 }
 
 /**
@@ -192,7 +183,7 @@ export function wordingOf(text: string, wording: Wording): string {
   return text.replace(/^resets in /, 'resets ').replace(/^runs out in /, 'out ')
 }
 
-/** Cells of each limit's bar in the one-row layouts. */
+/** Cells of a dial's bar in the terminal. */
 export const SHORT_BAR = 5
 /** Columns between two dials on a terminal row. */
 export const DIAL_GAP = 3
@@ -203,7 +194,7 @@ export function filledCells(percent: number, cells: number): number {
 }
 
 function groupedParts(dial: Dial, wording: Wording): Part[] {
-  return partsOf(dial, 'grouped').map(p => ({ ...p, text: wordingOf(p.text, wording) }))
+  return partsOf(dial).map(p => ({ ...p, text: wordingOf(p.text, wording) }))
 }
 
 /** Columns the terminal row of limit dials takes. */
@@ -250,7 +241,7 @@ export function groupedOf(dials: Dial[], columns: number): Grouped {
 
   return {
     ...(context && { context }),
-    // With no limits to span, the bar is the `compact` one.
+    // With no limits to span, the bar is a dial's own.
     cells: context && limits.length > 0 ? contextCells(context, width) : SHORT_BAR,
     limits: limits.map(dial => ({ dial, parts: groupedParts(dial, wording) })),
   }
@@ -273,23 +264,16 @@ export function mergeReading(previous: Reading | null, next: Reading): Reading {
   }
 }
 
-function captioned(dial: Omit<Dial, 'caption'>): Dial {
-  return { ...dial, caption: partsOf(dial, 'full').map(p => p.text).join(' · ') }
-}
-
 export function contextDial(reading: Reading): Dial | undefined {
   const { context } = reading
   if (context.percent === undefined) return undefined
 
-  const used = context.tokens === undefined ? '' : `${tokens(context.tokens)} / `
-
-  return captioned({
+  return {
     id: 'context',
     label: 'Context',
     short: 'Ctx',
     percent: context.percent,
     band: bandOf(context.percent),
-    detail: `${used}${tokens(context.window)}`,
     lines: [
       context.tokens === undefined
         ? { strong: tokens(context.window), rest: 'window' }
@@ -297,7 +281,7 @@ export function contextDial(reading: Reading): Dial | undefined {
     ],
     isFull: false,
     isWarning: false,
-  })
+  }
 }
 
 export function limitDial(limit: Limit, now: number): Dial {
@@ -308,7 +292,7 @@ export function limitDial(limit: Limit, now: number): Dial {
   }
 
   if (isPast(limit, now)) {
-    return captioned({
+    return {
       ...base,
       percent: 0,
       band: 'green',
@@ -316,7 +300,7 @@ export function limitDial(limit: Limit, now: number): Dial {
       lines: [{ strong: 'Window reset' }],
       isFull: false,
       isWarning: false,
-    })
+    }
   }
 
   const percent = Math.round(limit.percentUsed)
@@ -328,7 +312,7 @@ export function limitDial(limit: Limit, now: number): Dial {
   // Running out before the reset is always at least amber.
   if (runsOutIn !== undefined && band === 'green') band = 'amber'
 
-  return captioned({
+  return {
     ...base,
     percent,
     ...(pace && { pace: pace.pace }),
@@ -346,7 +330,7 @@ export function limitDial(limit: Limit, now: number): Dial {
     ],
     isFull,
     isWarning: isFull || runsOutIn !== undefined,
-  })
+  }
 }
 
 /** The dials to draw, context first; none before the first figures. */
