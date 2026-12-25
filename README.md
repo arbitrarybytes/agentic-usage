@@ -78,8 +78,9 @@ prompt:
 /plugin install usage-meter --marketplace arbitrarybytes/agentic-usage
 ```
 
-The band has four layouts: `compact` (the default, one row with small bars),
-`full` (large bars or gauges with captions), `text` (one row without bars) and
+The band has four layouts: `compact` (the default, one row with small bars in
+the terminal and small radial dials in VS Code), `full` (large bars or gauges
+with captions), `text` (one row without bars) and
 `grouped` (the limits on one row, and above them a context bar as wide as that
 row).
 To change the layout, type `/config` and set **Band layout**. The

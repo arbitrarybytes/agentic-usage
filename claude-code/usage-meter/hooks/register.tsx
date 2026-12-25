@@ -23,6 +23,7 @@ import {
   staleKeys,
 } from './meter'
 import type { Band, Dial, Part } from './meter'
+import { HEX, gauge, smallGauge } from './gauge'
 
 // Change a tag when that value's shape changes: an older version's value,
 // which outlives a reload, is then read as the initial one.
@@ -36,8 +37,6 @@ const clock = atom({ plugin: 'usage-meter', key: 'now' } as const, 0)
 
 const MINUTE = 60_000
 
-/** Colours for graphical surfaces, readable on light and dark backgrounds. */
-const HEX: Record<Band, string> = { green: '#2E9E6A', amber: '#D99A2B', red: '#E0544B' }
 /** Theme colours for the terminal. */
 const THEME: Record<Band, 'success' | 'warning' | 'error'> = {
   green: 'success',
@@ -287,7 +286,41 @@ export const register: Register = (on, options) => {
       )
     }
 
-    if (layout === 'compact' || layout === 'grouped') {
+    if (layout === 'compact') {
+      const { Box, Text, Svg } = $.ui.resolve(e)
+
+      return (
+        <Box flexDirection="row" flexWrap="wrap" columnGap="lg" rowGap={0.4} alignItems="center">
+          {dials.map(dial => (
+            <Box key={dial.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
+              <Svg
+                source={smallGauge(dial)}
+                alt={`${dial.label} ${dial.percent}%`}
+                width={40}
+                height={40}
+              />
+              <Box flexDirection="column">
+                <Text weight="semibold">{dial.label}</Text>
+                {partsOf(dial, layout).length > 0 ? (
+                  <Text size="footnote">
+                    {partsOf(dial, layout).map((part, i) => (
+                      <Text
+                        color={part.isWarning ? HEX[dial.band] : undefined}
+                        dimColor={!part.isWarning}
+                      >
+                        {`${i === 0 ? '' : ' · '}${part.text}`}
+                      </Text>
+                    ))}
+                  </Text>
+                ) : null}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      )
+    }
+
+    if (layout === 'grouped') {
       const { Box, Text } = $.ui.resolve(e)
       const track = (dial: Dial, size: { width: number } | { flexGrow: number }) => (
         <Box {...size} height={0.3} backgroundColor="promptBorder">
@@ -321,7 +354,7 @@ export const register: Register = (on, options) => {
         </Box>
       )
       const row = (shown: Dial[]) => (
-        <Box flexDirection="row" flexWrap="wrap" gap="xl" alignItems="center">
+        <Box flexDirection="row" flexWrap="wrap" columnGap="xl" rowGap="sm" alignItems="center">
           {shown.map(small)}
         </Box>
       )
@@ -329,7 +362,7 @@ export const register: Register = (on, options) => {
       const limits = dials.filter(d => d.id !== 'context')
 
       // With no context or no limits there is nothing to group.
-      if (layout === 'compact' || !context || limits.length === 0) return row(dials)
+      if (!context || limits.length === 0) return row(dials)
 
       // As wide as the limits row, which the context bar then fills.
       return (
@@ -373,7 +406,7 @@ export const register: Register = (on, options) => {
     const { Box, Text, Svg } = $.ui.resolve(e)
 
     return (
-      <Box flexDirection="row" flexWrap="wrap" gap="xl" alignItems="center">
+      <Box flexDirection="row" flexWrap="wrap" columnGap="xl" rowGap={0.4} alignItems="center">
         {dials.map(dial => (
           <Box key={dial.id} flexDirection="row" gap="sm" alignItems="center">
             <Svg source={gauge(dial)} alt={`${dial.label} ${dial.percent}%`} width={112} height={68} />
@@ -405,49 +438,4 @@ function bar(dial: Dial, cells: number): Cell[] {
 
     return i < filled ? { glyph: '█', color: THEME[dial.band] } : { glyph: '░', isDim: true }
   })
-}
-
-/** A ten-segment arc gauge with a glow, the percent inside, the pace as a tick. */
-function gauge(dial: Dial): string {
-  const cx = 70
-  const cy = 72
-  const r = 52
-  const xy = (deg: number, radius = r): [string, string] => {
-    const a = (deg * Math.PI) / 180
-
-    return [(cx + radius * Math.cos(a)).toFixed(2), (cy - radius * Math.sin(a)).toFixed(2)]
-  }
-  const point = (deg: number) => xy(deg).join(' ')
-  const filled = Math.min(10, Math.ceil(dial.percent / 10))
-  const colour = HEX[dial.band]
-  const segments = Array.from({ length: 10 }, (_, i) => {
-    const from = 180 - i * 18 - 2.2
-    const to = 180 - (i + 1) * 18 + 2.2
-
-    return { d: `M ${point(from)} A ${r} ${r} 0 0 1 ${point(to)}`, isOn: i < filled }
-  })
-  const path = (d: string) => `<path d="${d}"/>`
-  let tick = ''
-  if (dial.pace !== undefined) {
-    const deg = 180 - dial.pace * 1.8
-    const [x1, y1] = xy(deg, r - 13)
-    const [x2, y2] = xy(deg, r + 12)
-    tick = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#6B7280" stroke-width="4" stroke-linecap="round"/>`
-  }
-
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 84" width="140" height="84">`,
-    `<defs><filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="140" height="84">`,
-    `<feGaussianBlur stdDeviation="2.5" result="b"/>`,
-    `<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`,
-    `<g fill="none" stroke-width="14" stroke="#8A8A8A" stroke-opacity="0.32">`,
-    segments.filter(s => !s.isOn).map(s => path(s.d)).join(''),
-    `</g>`,
-    `<g fill="none" stroke-width="14" stroke="${colour}" filter="url(#glow)">`,
-    segments.filter(s => s.isOn).map(s => path(s.d)).join(''),
-    `</g>`,
-    tick,
-    `<text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="${colour}" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="700" font-size="30">${dial.percent}<tspan font-size="15" dx="2">%</tspan></text>`,
-    `</svg>`,
-  ].join('')
 }

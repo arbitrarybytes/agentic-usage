@@ -25,14 +25,16 @@ If a new measurement has no figure for a dial, the dial keeps the last figure.
 
 The `layout` option sets how the band draws. The examples use example figures.
 
-`compact` is the default. It draws one row with small bars:
+`compact` is the default. In the terminal, it draws one row with small bars:
 
 ```text
 Ctx █░░░░ 13%   5h ███┃█ 82% resets in 1h 50m · runs out in ~42m   Week █┃░░░ 20% resets in 5d
 ```
 
-On the desktop, VS Code and mobile surfaces, `compact` draws a small level bar
-for each dial. That bar has no pace mark.
+On the desktop, VS Code and mobile surfaces, `compact` draws one row of small
+radial dials. Each dial shows the percentage inside it, and a tick marks the
+pace. The limit's text is under its name. If the panel is too narrow, the dials
+wrap to more rows.
 
 `grouped` draws two rows. The limit dials are on the second row, as in
 `compact`. The context bar is on the first row, and it is as wide as the second
@@ -79,6 +81,7 @@ To change the layout:
 | `hooks/hooks.json` | the hooks module to load |
 | `hooks/register.tsx` | the meter: usage readings, the dials, the toasts |
 | `hooks/meter.ts` | the arithmetic: pace, run-out, colour bands, captions, layout text, alerts |
+| `hooks/gauge.ts` | the radial dials that the desktop, VS Code and mobile surfaces draw |
 | `types/index.d.ts` | the shape of the state the meter keeps for the session |
 | `tests/usage-meter.test.tsx` | tests, run with `claude plugin test claude-code/usage-meter` |
 | `tsconfig.json` | type-checking, once Claude Code has loaded the plugin and written `.claude-plugin/types/` |

@@ -49,9 +49,10 @@ One term for one thing in every meter's text:
 - `limit reached` is 100%.
 
 Every meter has the same four layouts: `compact` (the default, one row with
-small bars), `full` (large bars or gauges with captions), `text` (one row
-without bars) and `grouped` (the limits on one row, and above them a context
-bar as wide as that row).
+small bars, or small radial dials where the surface draws graphics), `full`
+(large bars or gauges with captions), `text` (one row without bars) and
+`grouped` (the limits on one row, and above them a context bar as wide as that
+row).
 
 ## Claude Code plugins
 
