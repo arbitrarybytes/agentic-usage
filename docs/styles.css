@@ -473,7 +473,8 @@ html:not(.js) .seg--tools { display: none; }
 .band { --tone-green: #8FD6AE; --tone-yellow: #F6D776; --tone-red: #F59C97; display: flex; flex-wrap: wrap; gap: 6px 28px; background: var(--raised); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .rdial { display: flex; align-items: center; gap: 8px; min-width: 0; font: 400 14px/20px var(--sans); color: var(--ink); }
 .rdial__face { display: flex; flex-direction: column; align-items: center; }
-.rdial__name { font: 600 12px/18px var(--sans); color: var(--ink); white-space: nowrap; }
+.rdial .rdial__name, .rgroup__context .rdial__name { font: 400 12px/18px var(--sans); color: var(--ink-2); white-space: nowrap; }
+.rdial__name span { font-weight: 600; }
 .rdial__lines { display: flex; flex-direction: column; white-space: nowrap; }
 .rdial b, .rgroup__context b { font-weight: 600; }
 .radial { display: block; flex: none; }

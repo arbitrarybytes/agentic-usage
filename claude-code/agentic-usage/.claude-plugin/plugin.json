@@ -1,7 +1,7 @@
 {
   "name": "agentic-usage",
   "displayName": "Agentic Usage",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Always-visible context, 5-hour and weekly usage dials above the Claude Code prompt, with burn-rate alerts.",
   "author": {
     "name": "arbitrarybytes"

@@ -249,7 +249,7 @@ export const register: Register = (on, options) => {
     // Dials with the name under them and the figures beside.
     const { Box, Text, Svg } = $.ui.resolve(e)
     const nameOf = (dial: Dial) => (
-      <Text size="footnote" weight="semibold">
+      <Text size="footnote" color="inactive">
         {dial.label}
       </Text>
     )
