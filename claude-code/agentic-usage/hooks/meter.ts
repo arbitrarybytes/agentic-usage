@@ -6,7 +6,9 @@ import type { Limit, Reading } from '../types'
 export type Band = 'green' | 'amber' | 'red'
 
 /** How the band draws: see the `layout` option in the manifest. */
-export type Layout = 'full' | 'compact' | 'grouped' | 'text'
+export type Layout = 'full' | 'compact' | 'mini' | 'grouped' | 'text'
+
+const LAYOUTS: readonly Layout[] = ['compact', 'mini', 'grouped', 'full', 'text']
 
 /** One piece of a dial's text; a warning piece takes the band colour. */
 export type Part = { text: string; isWarning: boolean }
@@ -173,7 +175,9 @@ export function partsOf(dial: Omit<Dial, 'caption'>, layout: Layout): Part[] {
 
 /** The layout an option value names; `compact` for anything else. */
 export function layoutOf(value: unknown): Layout {
-  return value === 'full' || value === 'grouped' || value === 'text' ? value : 'compact'
+  const named = LAYOUTS.find(layout => layout === value)
+
+  return named ?? 'compact'
 }
 
 /**
@@ -277,7 +281,7 @@ export function contextDial(reading: Reading): Dial | undefined {
   const { context } = reading
   if (context.percent === undefined) return undefined
 
-  const used = context.tokens === undefined ? '' : `${tokens(context.tokens)} of `
+  const used = context.tokens === undefined ? '' : `${tokens(context.tokens)} / `
 
   return captioned({
     id: 'context',
@@ -289,7 +293,7 @@ export function contextDial(reading: Reading): Dial | undefined {
     lines: [
       context.tokens === undefined
         ? { strong: tokens(context.window), rest: 'window' }
-        : { strong: tokens(context.tokens), rest: `of ${tokens(context.window)}` },
+        : { strong: tokens(context.tokens), rest: `/ ${tokens(context.window)}` },
     ],
     isFull: false,
     isWarning: false,

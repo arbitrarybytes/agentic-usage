@@ -1,4 +1,4 @@
-// usage-meter: a band above the prompt with Context, 5-hour and Weekly dials,
+// agentic-usage: a band above the prompt with Context, 5-hour and Weekly dials,
 // and toasts when a limit or the context needs attention.
 
 import { atom, read, update } from 'claude-code'
@@ -23,17 +23,17 @@ import {
   staleKeys,
 } from './meter'
 import type { Band, Dial, Part } from './meter'
-import { FILL, INK, dialSvg, toneOf } from './gauge'
+import { FILL, INK, dialSvg, pillBarSvg, toneOf } from './gauge'
 
 // Change a tag when that value's shape changes: an older version's value,
 // which outlives a reload, is then read as the initial one.
-const reading = atom({ plugin: 'usage-meter', key: 'reading' } as const, null, {
+const reading = atom({ plugin: 'agentic-usage', key: 'reading' } as const, null, {
   shape: 'reading-1',
 })
-const alerted = atom({ plugin: 'usage-meter', key: 'alerted' } as const, [], {
+const alerted = atom({ plugin: 'agentic-usage', key: 'alerted' } as const, [], {
   shape: 'alerted-1',
 })
-const clock = atom({ plugin: 'usage-meter', key: 'now' } as const, 0)
+const clock = atom({ plugin: 'agentic-usage', key: 'now' } as const, 0)
 
 const MINUTE = 60_000
 
@@ -229,7 +229,8 @@ export const register: Register = (on, options) => {
         )
       }
 
-      if (layout === 'grouped') {
+      // No pictures in the terminal: `mini` is the same idea drawn in text.
+      if (layout === 'grouped' || layout === 'mini') {
         const group = groupedOf(dials, e.props.bodyColumns)
 
         return (
@@ -369,13 +370,30 @@ export const register: Register = (on, options) => {
       )
     }
 
-    // `compact` and `full`: dials with the name under them and the figures beside.
+    // `compact`, `mini` and `full`: dials with the name under them and the
+    // figures beside.
     const { Box, Text, Svg } = $.ui.resolve(e)
     const width = layout === 'full' ? 92 : 68
-
-    return (
+    const nameOf = (dial: Dial) => (
+      <Text size="footnote" weight="semibold">
+        {dial.label}
+      </Text>
+    )
+    const linesOf = (dial: Dial) =>
+      dial.lines.map(line => (
+        <Text key={line.rest ?? line.strong}>
+          <Text
+            weight="semibold"
+            color={line.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
+          >
+            {line.strong}
+          </Text>
+          {line.rest !== undefined && <Text dimColor>{` ${line.rest}`}</Text>}
+        </Text>
+      ))
+    const row = (shown: Dial[]) => (
       <Box flexDirection="row" flexWrap="wrap" columnGap="xl" rowGap={0.4} alignItems="flex-start">
-        {dials.map((dial, order) => (
+        {shown.map((dial, order) => (
           <Box key={dial.id} flexDirection="row" flexWrap="nowrap" gap="sm" alignItems="center">
             <Box flexDirection="column" alignItems="center">
               <Svg
@@ -384,25 +402,34 @@ export const register: Register = (on, options) => {
                 width={width}
                 height={Math.round(width * 0.54)}
               />
-              <Text size="footnote" dimColor>
-                {dial.label}
-              </Text>
+              {nameOf(dial)}
             </Box>
-            <Box flexDirection="column">
-              {dial.lines.map(line => (
-                <Text key={line.rest ?? line.strong}>
-                  <Text
-                    weight="semibold"
-                    color={line.isWarning ? INK[dial.isFull ? 'red' : 'yellow'] : undefined}
-                  >
-                    {line.strong}
-                  </Text>
-                  {line.rest !== undefined && <Text dimColor>{` ${line.rest}`}</Text>}
-                </Text>
-              ))}
-            </Box>
+            <Box flexDirection="column">{linesOf(dial)}</Box>
           </Box>
         ))}
+      </Box>
+    )
+
+    const context = dials.find(d => d.id === 'context')
+    const limits = dials.filter(d => d.id !== 'context')
+    if (layout !== 'mini' || !context || limits.length === 0) return row(dials)
+
+    // As wide as the row of limit dials: the bar has no width of its own.
+    return (
+      <Box flexDirection="column" alignSelf="flex-start" rowGap={0.3} paddingTop={0.2}>
+        <Box key={context.id} flexDirection="column">
+          <Svg source={pillBarSvg(context.percent)} alt={`${context.label} ${context.percent}%`} />
+          <Box flexDirection="row" flexWrap="nowrap" justifyContent="space-between" columnGap="md">
+            <Text>
+              {nameOf(context)}
+              <Text weight="semibold" color={INK[toneOf(context.percent)]}>
+                {` ${context.percent}%`}
+              </Text>
+            </Text>
+            <Box>{linesOf(context)}</Box>
+          </Box>
+        </Box>
+        {row(limits)}
       </Box>
     )
   })

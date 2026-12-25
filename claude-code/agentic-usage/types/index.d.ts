@@ -16,7 +16,7 @@ export type Reading = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'usage-meter': {
+    'agentic-usage': {
       /** The last measurement; null before the first. */
       reading: Shaped<Reading | null>
       /** The time the band's countdowns read, moved once a minute. */

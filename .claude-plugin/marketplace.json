@@ -4,9 +4,12 @@
   "owner": { "name": "arbitrarybytes" },
   "plugins": [
     {
-      "name": "usage-meter",
-      "source": "./claude-code/usage-meter",
+      "name": "agentic-usage",
+      "source": "./claude-code/agentic-usage",
       "description": "Always-visible context, 5-hour and weekly usage dials above the Claude Code prompt, with burn-rate alerts."
     }
-  ]
+  ],
+  "renames": {
+    "usage-meter": "agentic-usage"
+  }
 }

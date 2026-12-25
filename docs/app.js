@@ -791,7 +791,7 @@
   var CTX = function (detail) { return captioned({ id: 'context', label: 'Context', short: 'Ctx', percent: 14, band: 'green', detail: detail, isFull: false, isWarning: false }); };
   var SECS5 = { '5h': 5 * 3600, week: 7 * 86400 };
   var SURF = {
-    'claude-code': { ctx: CTX('140k of 1M'), labels: { '5h': '5-hour', week: 'Weekly' }, shorts: { '5h': '5h', week: 'Week' }, secs: SECS5, delta: false, name: 'Claude Code' },
+    'claude-code': { ctx: CTX('140k / 1M'), labels: { '5h': '5-hour', week: 'Weekly' }, shorts: { '5h': '5h', week: 'Week' }, secs: SECS5, delta: false, name: 'Claude Code' },
     agy:     { ctx: CTX('Gemini 4 Argon (Medium)'), labels: { '5h': '5-hour', week: 'Weekly' }, shorts: { '5h': '5h', week: 'Week' }, secs: SECS5, delta: true, name: 'agy' },
     panel:   { ctx: CTX('Gemini 4 Argon (Medium)'), labels: { '5h': '5-hour', week: 'Weekly' }, shorts: { '5h': '5h', week: 'Week' }, secs: SECS5, delta: true, name: 'the panel' },
     copilot: { ctx: CTX('Claude Sonnet 4.5'), labels: { '5h': 'Premium', week: 'Chat' }, shorts: { '5h': 'Prem', week: 'Chat' }, secs: { '5h': 30 * 86400, week: 30 * 86400 }, delta: true, name: 'Copilot CLI' }

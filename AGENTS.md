@@ -54,7 +54,11 @@ Every meter has the same four layouts: `compact` (the default, one row with
 small bars, or small radial dials where the surface draws graphics), `full`
 (large bars or gauges with captions), `text` (one row without bars) and
 `grouped` (the limits on one row, and above them a context bar as wide as that
-row).
+row). The Claude Code plugin adds `mini`: the 5-hour and Weekly dials under one
+context bar of pills, as wide as both.
+
+Never remove an entry from `renames` in `.claude-plugin/marketplace.json`: it
+moves old installs to a plugin's new name.
 
 ## Claude Code plugins
 

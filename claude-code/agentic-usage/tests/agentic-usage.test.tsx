@@ -19,7 +19,7 @@ import {
   wordingFor,
   wordingOf,
 } from '../hooks/meter'
-import { FILL, dialSvg, toneOf } from '../hooks/gauge'
+import { FILL, dialSvg, pillBarSvg, toneOf } from '../hooks/gauge'
 import type { Reading } from '../types'
 
 // Example figures only.
@@ -38,7 +38,7 @@ const READING: Reading = {
 }
 
 const BAND = {
-  plugin: 'usage-meter',
+  plugin: 'agentic-usage',
   component: 'AbovePrompt',
   requestId: 'band',
   props: {
@@ -180,11 +180,12 @@ test('toasts name the reset, and the estimate from the current pace', () => {
 test('the token detail belongs to the full layout alone', () => {
   const context = dialsOf(READING, NOW)[0]!
 
-  expect(partsOf(context, 'full').map(p => p.text)).toEqual(['130k of 1M'])
+  expect(partsOf(context, 'full').map(p => p.text)).toEqual(['130k / 1M'])
   expect(partsOf(context, 'compact')).toEqual([])
   expect(partsOf(context, 'text')).toEqual([])
   expect(layoutOf(undefined)).toBe('compact')
   expect(layoutOf('text')).toBe('text')
+  expect(layoutOf('mini')).toBe('mini')
 })
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
@@ -207,7 +208,7 @@ test('by default the band is compact on every surface', async ($, on) => {
     const ui = await $.ui.mount({ ...BAND, surface })
 
     if (surface === 'terminal') {
-      expect(await ui.find({ type: 'Text', text: /130k of 1M/ })).toBeFalsy()
+      expect(await ui.find({ type: 'Text', text: /130k \/ 1M/ })).toBeFalsy()
       expect(await ui.find({ type: 'Svg' })).toBeFalsy()
       expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe('Ctx █░░░░ 13%')
       expect((await ui.find({ type: 'Text', text: /^5h/ }))?.text).toBe(`5h ███┃█ 82% ${PROJECTING}`)
@@ -216,7 +217,7 @@ test('by default the band is compact on every surface', async ($, on) => {
       const dials = await ui.findAll({ type: 'Svg' })
       expect(dials.map(d => d.props.alt)).toEqual(['Context 13%', '5-hour 82%', 'Weekly 20%'])
       expect(await ui.find({ type: 'Text', text: /^Context$/ })).toBeTruthy()
-      expect(await ui.find({ type: 'Text', text: /^130k of 1M$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^130k \/ 1M$/ })).toBeTruthy()
       expect(await ui.find({ type: 'Text', text: /^1h 50m to reset$/ })).toBeTruthy()
       expect(await ui.find({ type: 'Text', text: /^~42m to limit$/ })).toBeTruthy()
       expect(await ui.find({ type: 'Text', text: /^5d to reset$/ })).toBeTruthy()
@@ -236,7 +237,7 @@ test('the full layout draws bars or gauges with captions', { options: { layout: 
     // The terminal writes the percent in the row; the others draw it in the gauge.
     if (surface === 'terminal') expect(context?.text).toMatch(/13%/)
     else expect(await ui.find({ type: 'Svg' })).toBeTruthy()
-    expect(await ui.find({ type: 'Text', text: /130k of 1M/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /130k \/ 1M/ })).toBeTruthy()
     if (surface === 'terminal') {
       expect((await ui.find({ type: 'Text', text: /runs out/ }))?.text).toBe(PROJECTING)
       expect(await ui.find({ type: 'Text', text: /resets in 5d/ })).toBeTruthy()
@@ -302,11 +303,49 @@ test('segments light up in turn, and only a high dial pulses', () => {
   expect(dialSvg(context!)).toContain('prefers-reduced-motion:no-preference')
 })
 
+test('the pill bar has twenty pills in the colours of the scale', () => {
+  const lit = (percent: number) => {
+    const svg = pillBarSvg(percent)
+
+    return Object.values(FILL).map(colour => svg.split(`stroke="${colour}"`).length - 1)
+  }
+  expect(lit(0)).toEqual([0, 0, 0])
+  expect(lit(46)).toEqual([10, 0, 0])
+  expect(lit(64)).toEqual([10, 3, 0])
+  expect(lit(100)).toEqual([10, 6, 4])
+  expect(lit(104)).toEqual([10, 6, 4])
+  expect(pillBarSvg(46).split('stroke="#8A8A8A"').length - 1).toBe(20)
+  // No size of its own: it takes the width of the dials under it.
+  expect(pillBarSvg(46)).not.toMatch(/<svg[^>]* width=/)
+})
+
+test('mini draws the context as a bar over the two limit dials', { options: { layout: 'mini' } }, async ($, on) => {
+  seed(on)
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+
+    if (surface === 'terminal') {
+      // The same as `grouped`.
+      expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe(
+        `Ctx ${'█'.repeat(10)}${'░'.repeat(60)} 13%`,
+      )
+    } else {
+      const drawings = await ui.findAll({ type: 'Svg' })
+      expect(drawings.map(d => d.props.alt)).toEqual(['Context 13%', '5-hour 82%', 'Weekly 20%'])
+      expect(drawings.map(d => d.props.width)).toEqual([undefined, 68, 68])
+      expect(await ui.find({ type: 'Text', text: /^Context 13%$/ })).toBeTruthy()
+      expect(await ui.find({ type: 'Text', text: /^130k \/ 1M$/ })).toBeTruthy()
+    }
+    await ui.unmount()
+  }
+})
+
 test('the lines beside a dial lead with the figure', () => {
   const text = (reading: Reading) =>
     dialsOf(reading, NOW).map(d => d.lines.map(l => [l.strong, l.rest].filter(Boolean).join(' ')))
 
-  expect(text(READING)).toEqual([['130k of 1M'], ['1h 50m to reset', '~42m to limit'], ['5d to reset']])
+  expect(text(READING)).toEqual([['130k / 1M'], ['1h 50m to reset', '~42m to limit'], ['5d to reset']])
   expect(
     text({
       context: { window: 200_000, percent: 5 },
@@ -412,7 +451,7 @@ test('the grouped layout draws the context bar over the limits', { options: { la
     const ui = await $.ui.mount({ ...BAND, surface })
 
     expect(await ui.find({ type: 'Svg' })).toBeFalsy()
-    expect(await ui.find({ type: 'Text', text: /130k of 1M/ })).toBeFalsy()
+    expect(await ui.find({ type: 'Text', text: /130k \/ 1M/ })).toBeFalsy()
     if (surface === 'terminal') {
       // Limits row: 48 + 3 + 27 = 78 columns, so 70 cells between `Ctx ` and ` 13%`.
       expect((await ui.find({ type: 'Text', text: /^Ctx/ }))?.text).toBe(

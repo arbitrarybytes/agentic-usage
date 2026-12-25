@@ -1,8 +1,24 @@
-# usage-meter for Claude Code
+# agentic-usage for Claude Code
 
 Context, 5-hour and weekly usage dials above the Claude Code prompt, with
 burn-rate alerts. To install it and see what it shows, read the
-[main README](../../README.md#claude-code-usage-meter).
+[main README](../../README.md#claude-code-agentic-usage).
+
+To install it from a Claude Code session, type:
+
+```text
+/plugin install agentic-usage --marketplace arbitrarybytes/agentic-usage
+```
+
+Before version 0.4.1, the name of this plugin was `usage-meter`. To move an old
+install to the new name, run:
+
+```sh
+claude plugin marketplace update agentic-usage
+claude plugin install agentic-usage@agentic-usage
+```
+
+Your layout setting moves to the new name.
 
 ## What the text means
 
@@ -18,7 +34,7 @@ words for the same figures.
 | `window reset` | `Window reset` | The reset time passed and no new figure arrived yet. The dial shows 0%. |
 
 The Context dial shows the tokens used of the window, for example
-`130k of 1M`. In the terminal, only the `full` layout shows this text.
+`130k / 1M`. In the terminal, only the `full` layout shows this text.
 
 If a new measurement has no figure for a dial, the dial keeps the last figure.
 
@@ -42,6 +58,11 @@ from 80%. When the drawing changes, the used segments light up one after the
 other. From 80%, the last segment pulses three times. If your system asks for
 reduced motion, the dials do not move.
 
+`mini` keeps the 5-hour and Weekly dials, and draws the context as a flat bar
+above them. The bar has twenty pills of 5% each, in the same colours as the
+dials. It is as wide as the two dials together. In the terminal, `mini` is the
+same as `grouped`.
+
 `grouped` draws two rows. The limit dials are on the second row, as in
 `compact`. The context bar is on the first row, and it is as wide as the second
 row:
@@ -63,7 +84,7 @@ same dials as `compact`, but larger.
 
 ```text
 Context ██░░░░░░░░  13%   5-hour  ██████┃██░  82%               Weekly  ██┃░░░░░░░  20%
-130k of 1M                resets in 1h 50m · runs out in ~42m   resets in 5d
+130k / 1M                 resets in 1h 50m · runs out in ~42m   resets in 5d
 ```
 
 `text` draws one row without bars:
@@ -77,8 +98,8 @@ In a narrow terminal, the dials wrap to more rows.
 To change the layout:
 
 1. Type `/config` in Claude Code.
-2. Find the `Band layout` setting of usage-meter.
-3. Select `compact`, `grouped`, `full` or `text`.
+2. Find the `Band layout` setting of Agentic Usage.
+3. Select `compact`, `mini`, `grouped`, `full` or `text`.
 
 ## Files
 
@@ -88,9 +109,9 @@ To change the layout:
 | `hooks/hooks.json` | the hooks module to load |
 | `hooks/register.tsx` | the meter: usage readings, the dials, the toasts |
 | `hooks/meter.ts` | the arithmetic: pace, run-out, colour bands, captions, layout text, alerts |
-| `hooks/gauge.ts` | the radial dial that the desktop, VS Code and mobile surfaces draw |
+| `hooks/gauge.ts` | the radial dial and the pill bar that the desktop, VS Code and mobile surfaces draw |
 | `types/index.d.ts` | the shape of the state the meter keeps for the session |
-| `tests/usage-meter.test.tsx` | tests, run with `claude plugin test claude-code/usage-meter` |
+| `tests/agentic-usage.test.tsx` | tests, run with `claude plugin test claude-code/agentic-usage` |
 | `tsconfig.json` | type-checking, once Claude Code has loaded the plugin and written `.claude-plugin/types/` |
 
 ## Develop
@@ -98,9 +119,9 @@ To change the layout:
 Run Claude Code with the folder loaded:
 
 ```sh
-claude --plugin-dir claude-code/usage-meter
+claude --plugin-dir claude-code/agentic-usage
 ```
 
 Claude Code reloads the plugin after each turn that edits it. Before
-committing, run `claude plugin validate claude-code/usage-meter` and
-`claude plugin test claude-code/usage-meter`.
+committing, run `claude plugin validate claude-code/agentic-usage` and
+`claude plugin test claude-code/agentic-usage`.

@@ -6,7 +6,7 @@ tool's own UI and warns you before a run burns through your limits.
 
 | Tool | Meter | Status |
 |---|---|---|
-| Claude Code (VS Code extension, CLI) | [`usage-meter`](claude-code/usage-meter/) | Available |
+| Claude Code (VS Code extension, CLI) | [`agentic-usage`](claude-code/agentic-usage/) | Available |
 | GitHub Copilot CLI | [status line](copilot/statusline/) | Available (experimental) |
 | GitHub Copilot (VS Code) | – | Planned (API limited) |
 | Google Antigravity CLI (`agy`) | [status line](antigravity/statusline/) | Available |
@@ -14,7 +14,7 @@ tool's own UI and warns you before a run burns through your limits.
 | Devin | – | Planned |
 | Other VS Code agents | – | Planned |
 
-## Claude Code: usage-meter
+## Claude Code: agentic-usage
 
 A band above the prompt box with three dials. By default it takes one row:
 
@@ -25,8 +25,8 @@ Ctx █░░░░ 13%   5h ███┃█ 82% resets in 1h 50m · runs out in
 The `full` layout draws larger dials. These screenshots show the `full` layout
 with its earlier caption text:
 
-![usage-meter in a light theme](docs/images/band-light.png)
-![usage-meter in a dark theme](docs/images/band-dark.png)
+![agentic-usage in a light theme](docs/images/band-light.png)
+![agentic-usage in a dark theme](docs/images/band-dark.png)
 
 - **Context**: how full the context window is, in tokens.
 - **5-hour** and **Weekly**: how much of each plan limit you've used.
@@ -63,7 +63,7 @@ built on Claude Code 2.1.353.
 2. Install the meter for your user, so it loads in every project:
 
    ```sh
-   claude plugin install usage-meter --marketplace arbitrarybytes/agentic-usage
+   claude plugin install agentic-usage --marketplace arbitrarybytes/agentic-usage
    ```
 
    Answer `y` when it asks to add the `arbitrarybytes/agentic-usage`
@@ -76,16 +76,17 @@ From a Claude Code session in a terminal, the same install is one line at the
 prompt:
 
 ```text
-/plugin install usage-meter --marketplace arbitrarybytes/agentic-usage
+/plugin install agentic-usage --marketplace arbitrarybytes/agentic-usage
 ```
 
-The band has four layouts: `compact` (the default, one row with small bars in
+The band has five layouts: `compact` (the default, one row with small bars in
 the terminal and small radial dials in VS Code), `full` (large bars or gauges
-with captions), `text` (one row without bars) and
+with captions), `text` (one row without bars), `mini` (the 5-hour and Weekly
+dials under one context bar, as wide as both) and
 `grouped` (the limits on one row, and above them a context bar as wide as that
 row).
 To change the layout, type `/config` and set **Band layout**. The
-[plugin README](claude-code/usage-meter/README.md#layouts) shows each layout.
+[plugin README](claude-code/agentic-usage/README.md#layouts) shows each layout.
 
 ### Run it from a clone instead
 
@@ -95,7 +96,7 @@ and point Claude Code at the plugin folder in `~/.claude/settings.json`:
 ```json
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "/absolute/path/to/agentic-usage/claude-code/usage-meter"
+    "CLAUDE_CODE_PLUGIN_DIRS": "/absolute/path/to/agentic-usage/claude-code/agentic-usage"
   }
 }
 ```
@@ -106,8 +107,8 @@ two bands.
 ### Update or remove
 
 ```sh
-claude plugin update usage-meter
-claude plugin uninstall usage-meter
+claude plugin update agentic-usage@agentic-usage
+claude plugin uninstall agentic-usage
 ```
 
 ## Antigravity CLI: status line
